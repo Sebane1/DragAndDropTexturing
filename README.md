@@ -44,3 +44,9 @@ If you wish to undo any changes, go to your penumbra mod list, search your chara
 
 Support Discord:
 https://discord.gg/rtGXwMn7pX
+
+## Acknowledgements
+
+- The cross-gender (Bibo+ ↔ TBSE) UV transfer maps used to convert body textures between sexes are
+  published by Solona as part of [Proteus](https://github.com/solona-m/proteus) (release tag `uvmaps-v3`).
+  Drag And Drop Texturing fetches them on demand, with pinned sizes and hashes. Thank you, Solona!
