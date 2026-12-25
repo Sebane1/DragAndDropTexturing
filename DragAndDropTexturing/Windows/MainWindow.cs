@@ -498,6 +498,22 @@ public class MainWindow : Window, IDisposable
                     }
                     ImGui.Unindent();
                 }
+
+                ImGui.Spacing();
+                bool crossGender = Plugin.Configuration.EnableCrossGenderConversion;
+                if (ImGui.Checkbox(Translator.LocalizeUI("Convert Overlays Between Body Genders"), ref crossGender))
+                {
+                    Plugin.Configuration.EnableCrossGenderConversion = crossGender;
+                    FFXIVLooseTextureCompiler.FastUVTransfer.EnableCrossSexConversion = crossGender;
+                    Plugin.Configuration.Save();
+
+                    var ddtForRebuild = Plugin.DragAndDropTextures;
+                    if (ddtForRebuild != null)
+                    {
+                        ddtForRebuild.RebuildAllCategories();
+                    }
+                }
+                ImGui.TextWrapped(Translator.LocalizeUI("When enabled, overlays designed for the other body sex are carried across automatically: women's Bibo+/Gen3/Gen2 art is converted onto men's bodies (TBSE or vanilla male) through the bibo/TBSE transfer maps, and men's TBSE art onto women's bodies. The maps are a one-time download (about 25 MB) from the Proteus release channel, fetched the first time a conversion needs them."));
                 ImGui.EndTabItem();
             }
 
@@ -710,6 +726,8 @@ public class MainWindow : Window, IDisposable
         ImGui.Separator();
         ImGui.Spacing();
 
+        DrawProteusPresetSection();
+
         var ddt = Plugin.DragAndDropTextures;
         if (ddt == null) return;
         if (!DragAndDropTexturing.Overlays.AdvancedOverlayParser.ActiveOverlays.ContainsKey(_collectionId))
@@ -879,6 +897,74 @@ public class MainWindow : Window, IDisposable
         }
     }
 
+    private int _selectedProteusPresetIndex = -1;
+
+    private void DrawProteusPresetSection()
+    {
+        var presets = DragAndDropTexturing.Overlays.AdvancedOverlayParser.ModPresets;
+        if (presets == null || presets.Count == 0)
+            return;
+
+        var entries = new List<(AdvancedOverlayParser.ModPresetEntry Entry, AdvancedPreset Preset)>();
+        foreach (var kvp in presets)
+        {
+            var entryValue = kvp.Value;
+            if (entryValue?.Presets == null) continue;
+            foreach (var preset in entryValue.Presets)
+            {
+                if (preset != null && !string.IsNullOrEmpty(preset.Name))
+                    entries.Add((entryValue, preset));
+            }
+        }
+        if (entries.Count == 0)
+            return;
+
+        if (_selectedProteusPresetIndex >= entries.Count)
+            _selectedProteusPresetIndex = -1;
+
+        ImGui.Text(Translator.LocalizeUI("Mod Presets"));
+        string[] labels = entries.Select(e => $"{e.Entry.ModName}: {e.Preset.Name}").ToArray();
+        ImGui.SetNextItemWidth(320);
+        ImGui.Combo(Translator.LocalizeUI("Preset") + "##proteus_preset_combo", ref _selectedProteusPresetIndex, labels, labels.Length);
+
+        if (_selectedProteusPresetIndex >= 0 && _selectedProteusPresetIndex < entries.Count)
+        {
+            var selected = entries[_selectedProteusPresetIndex];
+            if (!string.IsNullOrEmpty(selected.Preset.Description))
+                ImGui.TextWrapped(selected.Preset.Description);
+
+            ImGui.SameLine();
+            if (ImGui.Button(Translator.LocalizeUI("Apply Preset") + "##apply_proteus_preset"))
+            {
+                ApplyProteusPreset(selected.Entry, selected.Preset);
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip(Translator.LocalizeUI("Applies the preset's ticked options through Penumbra (this removes inheritance for those groups) and its colour rows into DDT's per-collection settings, starting from the mod's defaults. Rows are written for every overlay the mod describes, not just the active ones. Gear, stack-order, material and mask sections have no DDT counterpart and are skipped. The mod's sidecar is never modified."));
+        }
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
+    }
+
+    private void ApplyProteusPreset(AdvancedOverlayParser.ModPresetEntry entry, AdvancedPreset preset)
+    {
+        if (!Guid.TryParse(_collectionId, out Guid collectionId))
+        {
+            Plugin.Chat?.Print("[Drag And Drop] Preset apply failed: the collection id is not known yet.");
+            return;
+        }
+
+        var (success, message) = Overlays.ProteusPresetApplier.ApplyPreset(Plugin, collectionId, entry, preset);
+
+        Plugin.Chat?.Print(success
+            ? $"[Drag And Drop] Applied preset '{preset.Name}' ({entry.ModName}): {message}. Rebuilding…"
+            : $"[Drag And Drop] Preset '{preset.Name}' ({entry.ModName}) only partially applied: {message}.");
+
+        // The ModSettingChanged echo alone would rebuild only the body category.
+        Plugin.DragAndDropTextures?.RebuildAllCategories();
+    }
+
     private void EnsurePenumbraColorRowsInitialized(ResolvedAdvancedOverlay overlay, string overlayKey)
     {
         var store = Plugin.Configuration.CollectionSortedPenumbraOverlayColorRows[_collectionId];
@@ -1019,6 +1105,28 @@ public class MainWindow : Window, IDisposable
         {
             sub.Opacity = opacity;
             changed = true;
+        }
+        ImGui.SameLine();
+
+        int blendIndex = AdvancedOverlayParser.RowBlendToComboIndex(sub.Blend);
+        ImGui.SetNextItemWidth(100);
+        if (ImGui.BeginCombo(prefix + "_blend", Translator.LocalizeUI(AdvancedOverlayParser.RowBlendNames[blendIndex])))
+        {
+            for (int b = 0; b < AdvancedOverlayParser.RowBlendNames.Length; b++)
+            {
+                bool selected = b == blendIndex;
+                if (ImGui.Selectable(Translator.LocalizeUI(AdvancedOverlayParser.RowBlendNames[b]), selected))
+                {
+                    if (!selected)
+                    {
+                        sub.Blend = AdvancedOverlayParser.RowBlendNames[b];
+                        changed = true;
+                    }
+                }
+                if (selected)
+                    ImGui.SetItemDefaultFocus();
+            }
+            ImGui.EndCombo();
         }
 
         if (ImGui.IsItemDeactivatedAfterEdit())
@@ -1784,7 +1892,7 @@ public class MainWindow : Window, IDisposable
         {
             try
             {
-                if (!TryGetProteusMaterialPath(key, out var materialGamePath, out var currentBodyType))
+                if (!TryGetProteusMaterialPath(key, out var materialGamePath, out var currentBodyType, out var gender))
                 {
                     Plugin.Chat?.Print("[DragAndDrop] Proteus export needs a resolved body or equipped gear material target.");
                     return;
@@ -1804,7 +1912,7 @@ public class MainWindow : Window, IDisposable
 
                 string tempDirectory = Path.Combine(Path.GetTempPath(), "DragAndDropTexturing", Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(tempDirectory);
-                var sourceOverlays = CreateProteusOverlays(files, currentBodyType, tempDirectory);
+                var sourceOverlays = CreateProteusOverlays(files, currentBodyType, tempDirectory, gender);
                 if (sourceOverlays.Count == 0)
                 {
                     Plugin.Chat?.Print("[DragAndDrop] Error: No valid image files found to export.");
@@ -1837,12 +1945,12 @@ public class MainWindow : Window, IDisposable
                         {
                             foreach (var target in GetProteusBodyTargets(currentBodyType, materialGamePath))
                             {
-                                overlays.Add(WriteProteusOverlay(zip, sourceOverlays, currentBodyType, target.BodyType, target.MaterialGamePath, tempDirectory, target.Name));
+                                overlays.Add(WriteProteusOverlay(zip, sourceOverlays, currentBodyType, target.BodyType, target.MaterialGamePath, tempDirectory, target.Name, gender));
                             }
                         }
                         else
                         {
-                            overlays.Add(WriteProteusOverlay(zip, sourceOverlays, -1, -1, materialGamePath, tempDirectory, "overlay"));
+                            overlays.Add(WriteProteusOverlay(zip, sourceOverlays, -1, -1, materialGamePath, tempDirectory, "overlay", -1));
                         }
 
                         var proteusMeta = new JObject
@@ -1885,7 +1993,7 @@ public class MainWindow : Window, IDisposable
         });
     }
 
-    private ImageMagick.MagickImage? CreateProteusOverlay(IReadOnlyList<string> files, int targetBodyType, string tempDirectory)
+    private ImageMagick.MagickImage? CreateProteusOverlay(IReadOnlyList<string> files, int targetBodyType, string tempDirectory, int gender)
     {
         ImageMagick.MagickImage? overlay = null;
         for (int i = 0; i < files.Count; i++)
@@ -1893,7 +2001,7 @@ public class MainWindow : Window, IDisposable
             var file = files[i];
             if (string.IsNullOrWhiteSpace(file) || !File.Exists(file)) continue;
 
-            string layerPath = ConvertLayerToBodyUv(file, targetBodyType, tempDirectory, i);
+            string layerPath = ConvertLayerToBodyUv(file, targetBodyType, tempDirectory, i, gender);
             using var layer = new ImageMagick.MagickImage(layerPath);
             overlay ??= new ImageMagick.MagickImage(ImageMagick.MagickColors.Transparent, layer.Width, layer.Height);
             overlay.Composite(layer, ImageMagick.CompositeOperator.Over);
@@ -1901,12 +2009,12 @@ public class MainWindow : Window, IDisposable
         return overlay;
     }
 
-    private Dictionary<string, ImageMagick.MagickImage> CreateProteusOverlays(IReadOnlyList<string> files, int targetBodyType, string tempDirectory)
+    private Dictionary<string, ImageMagick.MagickImage> CreateProteusOverlays(IReadOnlyList<string> files, int targetBodyType, string tempDirectory, int gender)
     {
         var result = new Dictionary<string, ImageMagick.MagickImage>();
         foreach (var group in files.Where(File.Exists).GroupBy(GetProteusMapType))
         {
-            var image = CreateProteusOverlay(group.ToList(), targetBodyType, tempDirectory);
+            var image = CreateProteusOverlay(group.ToList(), targetBodyType, tempDirectory, gender);
             if (image != null) result[group.Key] = image;
         }
         return result;
@@ -1924,14 +2032,21 @@ public class MainWindow : Window, IDisposable
     }
 
     private static JObject WriteProteusOverlay(ZipArchive zip, IReadOnlyDictionary<string, ImageMagick.MagickImage> sourceOverlays,
-        int sourceBodyType, int targetBodyType, string materialGamePath, string tempDirectory, string prefix)
+        int sourceBodyType, int targetBodyType, string materialGamePath, string tempDirectory, string prefix, int gender)
     {
+        string sourceKeyword = sourceBodyType >= 0 ? BodyTypeToKeyword(sourceBodyType, gender) : "";
+        string targetKeyword = targetBodyType >= 0 ? BodyTypeToKeyword(targetBodyType, gender) : "";
+
         var descriptor = new JObject { ["MaterialGamePath"] = materialGamePath };
+        // The written art sits in the target's layout, so that is what the descriptor declares.
+        if (sourceBodyType >= 0 && targetBodyType >= 0)
+            descriptor["SourceBodyType"] = ProteusSourceBodyType(targetBodyType, gender);
+
         foreach (var (mapType, sourceOverlay) in sourceOverlays)
         {
             string filename = $"{prefix}_{mapType.ToLowerInvariant()}.png";
-            using var converted = sourceBodyType >= 0
-                ? ConvertProteusOverlay(sourceOverlay, sourceBodyType, targetBodyType, tempDirectory, $"{prefix}_{mapType.ToLowerInvariant()}")
+            using var converted = !string.IsNullOrEmpty(sourceKeyword) && !string.IsNullOrEmpty(targetKeyword) && sourceKeyword != targetKeyword
+                ? ConvertProteusOverlay(sourceOverlay, sourceKeyword, targetKeyword, tempDirectory, $"{prefix}_{mapType.ToLowerInvariant()}")
                 : new ImageMagick.MagickImage(sourceOverlay.ToByteArray(ImageMagick.MagickFormat.Png));
             using var stream = zip.CreateEntry($"Proteus/{filename}", CompressionLevel.NoCompression).Open();
             converted.Write(stream, ImageMagick.MagickFormat.Png);
@@ -1940,10 +2055,11 @@ public class MainWindow : Window, IDisposable
         return descriptor;
     }
 
-    private bool TryGetProteusMaterialPath(string key, out string materialGamePath, out int bodyType)
+    private bool TryGetProteusMaterialPath(string key, out string materialGamePath, out int bodyType, out int gender)
     {
         materialGamePath = "";
         bodyType = -1;
+        gender = -1;
         if (Plugin.DragAndDropTextures?.GearCategoryMeta.TryGetValue(key, out var gear) == true
             && !string.IsNullOrWhiteSpace(gear.InternalMaterialPath))
         {
@@ -1958,6 +2074,7 @@ public class MainWindow : Window, IDisposable
 
         var state = global::PenumbraAndGlamourerIpcWrapper.Instance.GetStateBase64.Invoke(character.ObjectIndex);
         var customization = PenumbraAndGlamourerHelpers.IPC.ThirdParty.Glamourer.CharacterCustomization.ReadCustomization(state.Item2);
+        gender = customization.Customize.Gender.Value;
         var collectionId = global::PenumbraAndGlamourerIpcWrapper.Instance.GetCollectionForObject.Invoke(character.ObjectIndex).Item3.Id;
         bodyType = PenumbraAndGlamourerHelpers.PenumbraAndGlamourerHelperFunctions.DetectBaseBodyFromPenumbra(
             collectionId, customization.Customize.Gender.Value, out _, Plugin);
@@ -1990,53 +2107,72 @@ public class MainWindow : Window, IDisposable
         }
     }
 
-    private string ConvertLayerToBodyUv(string sourcePath, int targetBodyType, string tempDirectory, int index)
+    private static string BodyTypeToKeyword(int bodyType, int gender) => bodyType switch
     {
-        if (targetBodyType < 0 || targetBodyType == 3) return sourcePath;
+        1 => "bibo",
+        2 => "gen3",
+        3 => "tbse",
+        0 => gender == 1 ? "gen2" : "vanillamale",
+        _ => "",
+    };
 
-        int sourceBodyType = DetectFemaleBodyUv(sourcePath);
-        if (sourceBodyType == targetBodyType || sourceBodyType < 0) return sourcePath;
+    private static string ProteusSourceBodyType(int bodyType, int gender) => bodyType switch
+    {
+        1 => "bibo",
+        2 => "gen3",
+        3 => "tbse",
+        0 => gender == 1 ? "gen2" : "male vanilla",
+        _ => "",
+    };
+
+    private string ConvertLayerToBodyUv(string sourcePath, int targetBodyType, string tempDirectory, int index, int gender)
+    {
+        if (targetBodyType < 0) return sourcePath;
+        string targetKeyword = BodyTypeToKeyword(targetBodyType, gender);
+        if (string.IsNullOrEmpty(targetKeyword)) return sourcePath;
+
+        string sourceKeyword = DetectBodyUvKeyword(sourcePath, gender);
+        if (string.IsNullOrEmpty(sourceKeyword) || sourceKeyword == targetKeyword) return sourcePath;
+
         string outputPath = Path.Combine(tempDirectory, $"layer_{index}_{targetBodyType}.png");
-        ConvertBodyUv(sourcePath, outputPath, sourceBodyType, targetBodyType);
+        if (!FFXIVLooseTextureCompiler.FastUVTransfer.ConvertSheet(sourcePath, outputPath, sourceKeyword, targetKeyword))
+            return sourcePath; // no route or missing map, keep the art as authored
         return outputPath;
     }
 
-    private static ImageMagick.MagickImage ConvertProteusOverlay(ImageMagick.MagickImage overlay, int sourceBodyType, int targetBodyType, string tempDirectory, string name)
+    private static ImageMagick.MagickImage ConvertProteusOverlay(ImageMagick.MagickImage overlay, string sourceKeyword, string targetKeyword, string tempDirectory, string name)
     {
-        if (sourceBodyType == targetBodyType || sourceBodyType == 3 || targetBodyType == 3)
+        if (string.IsNullOrEmpty(sourceKeyword) || string.IsNullOrEmpty(targetKeyword) || sourceKeyword == targetKeyword)
             return new ImageMagick.MagickImage(overlay.ToByteArray(ImageMagick.MagickFormat.Png));
 
         string sourcePath = Path.Combine(tempDirectory, $"source_{name}.png");
         string outputPath = Path.Combine(tempDirectory, $"{name}.png");
         overlay.Write(sourcePath, ImageMagick.MagickFormat.Png);
-        ConvertBodyUv(sourcePath, outputPath, sourceBodyType, targetBodyType);
+        if (!FFXIVLooseTextureCompiler.FastUVTransfer.ConvertSheet(sourcePath, outputPath, sourceKeyword, targetKeyword))
+            return new ImageMagick.MagickImage(overlay.ToByteArray(ImageMagick.MagickFormat.Png));
         return new ImageMagick.MagickImage(outputPath);
     }
 
-    private static int DetectFemaleBodyUv(string path)
+    /// <summary>
+    /// The layout keyword a layer's art is in, from filename tags then the pixel probe, which
+    /// cannot tell TBSE from gen3.
+    /// </summary>
+    private static string DetectBodyUvKeyword(string path, int gender)
     {
         string fileName = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
-        if (fileName.Contains("bibo") || fileName.Contains("b+")) return 1;
+        if (fileName.Contains("bibo") || fileName.Contains("b+")) return "bibo";
         if (fileName.Contains("gen3") || System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(^|[^a-z])eve([^a-z]|$)")
-            || fileName.Contains("exqb") || fileName.Contains("pythia") || fileName.Contains("gaia")) return 2;
+            || fileName.Contains("exqb") || fileName.Contains("pythia") || fileName.Contains("gaia")) return "gen3";
+        if (fileName.Contains("tbse")) return "tbse";
+        if (fileName.Contains("gen2")) return "gen2";
 
         return FFXIVLooseTextureCompiler.ImageProcessing.ImageManipulation.FemaleBodyUVClassifier(path) switch
         {
-            FFXIVLooseTextureCompiler.ImageProcessing.ImageManipulation.BodyUVType.Bibo => 1,
-            FFXIVLooseTextureCompiler.ImageProcessing.ImageManipulation.BodyUVType.Gen3 => 2,
-            FFXIVLooseTextureCompiler.ImageProcessing.ImageManipulation.BodyUVType.Gen2 => 0,
-            _ => -1,
+            FFXIVLooseTextureCompiler.ImageProcessing.ImageManipulation.BodyUVType.Bibo => "bibo",
+            FFXIVLooseTextureCompiler.ImageProcessing.ImageManipulation.BodyUVType.Gen3 => gender == 1 ? "gen3" : "tbse",
+            FFXIVLooseTextureCompiler.ImageProcessing.ImageManipulation.BodyUVType.Gen2 => "gen2",
+            _ => "",
         };
-    }
-
-    private static void ConvertBodyUv(string sourcePath, string outputPath, int sourceBodyType, int targetBodyType)
-    {
-        if (sourceBodyType == 1 && targetBodyType == 2) FFXIVLooseTextureCompiler.FastUVTransfer.BiboToGen3(sourcePath, outputPath);
-        else if (sourceBodyType == 1 && targetBodyType == 0) FFXIVLooseTextureCompiler.FastUVTransfer.BiboToGen2(sourcePath, outputPath);
-        else if (sourceBodyType == 2 && targetBodyType == 1) FFXIVLooseTextureCompiler.FastUVTransfer.Gen3ToBibo(sourcePath, outputPath);
-        else if (sourceBodyType == 2 && targetBodyType == 0) FFXIVLooseTextureCompiler.FastUVTransfer.Gen3ToGen2(sourcePath, outputPath);
-        else if (sourceBodyType == 0 && targetBodyType == 1) FFXIVLooseTextureCompiler.FastUVTransfer.Gen2ToBibo(sourcePath, outputPath);
-        else if (sourceBodyType == 0 && targetBodyType == 2) FFXIVLooseTextureCompiler.FastUVTransfer.Gen2ToGen3(sourcePath, outputPath);
     }
 
     private static void WriteZipJson(ZipArchive zip, string entryName, JObject value)

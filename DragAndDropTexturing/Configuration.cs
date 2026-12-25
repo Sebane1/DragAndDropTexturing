@@ -31,6 +31,8 @@ public class Configuration : IPluginConfiguration
     public string DefaultUnderlaySkinType { get; set; } = "Bibo Detailed";
     public bool UsePriorityBodyMod { get; set; } = true;
     public int FallbackBodyType { get; set; } = 0; // 0 = Auto-detect, 1 = Vanilla, 2 = Bibo+, 3 = Gen3, 4 = TBSE, 5 = Otopop
+    /// <summary>Carries overlay art between body sexes through the bibo/TBSE transfer maps.</summary>
+    public bool EnableCrossGenderConversion { get; set; } = true;
     public int LastKnownRace { get; set; } = -1;
     public int LastKnownClan { get; set; } = -1;
     public int LastKnownGender { get; set; } = -1;

@@ -3,6 +3,8 @@ using Dalamud.IoC;
 using Dalamud.Plugin;
 using System;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using DragAndDropTexturing.VideoPlayback;
@@ -101,6 +103,9 @@ public sealed class Plugin : IDalamudPlugin
         _chat = chatGui;
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         // RunMigrations();
+        FFXIVLooseTextureCompiler.FastUVTransfer.EnableCrossSexConversion = Configuration.EnableCrossGenderConversion;
+        _tbseMapsCts = new CancellationTokenSource();
+        LooseTextureCompilerCore.TbseTransferMaps.MapsMissing += OnTbseMapsMissing;
         DragAndDropTextures = PluginInterface.Create<DragAndDropTextureWindow>();
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
@@ -303,6 +308,10 @@ public sealed class Plugin : IDalamudPlugin
     {
         WindowSystem.RemoveAllWindows();
 
+        LooseTextureCompilerCore.TbseTransferMaps.MapsMissing -= OnTbseMapsMissing;
+        try { _tbseMapsCts?.Cancel(); } catch { }
+        _tbseMapsCts?.Dispose();
+
         _animatedLayerManager?.Shutdown();
         _contextualLayerManager?.Dispose();
         _emoteReaderHooks?.Dispose();
@@ -381,6 +390,46 @@ public sealed class Plugin : IDalamudPlugin
         }
         catch { }
         return false;
+    }
+
+    private CancellationTokenSource _tbseMapsCts;
+    private int _tbseMapsChatAnnounced;
+    private int _tbseMapsFailureReported;
+
+    private void OnTbseMapsMissing(string fileName)
+    {
+        try
+        {
+            _pluginLog?.Information($"[Drag And Drop Texturing] Cross-body transfer map '{fileName}' is missing; starting the one-time fetch.");
+            if (Interlocked.Exchange(ref _tbseMapsChatAnnounced, 1) == 0)
+            {
+                _chat?.Print("[Drag And Drop Texturing] Fetching cross-body (Bibo+ / TBSE) transfer maps so overlays can convert between body genders. One-time download, about 25 MB.");
+            }
+
+            string modHint = null;
+            try { modHint = PenumbraAndGlamourerIpcWrapper.Instance.GetModDirectory.Invoke(); } catch { }
+
+            Task.Run(async () =>
+            {
+                bool ok = await LooseTextureCompilerCore.TbseTransferMaps.EnsureTbseMapsAsync(
+                    log: message => _pluginLog?.Information(message),
+                    cancellationToken: _tbseMapsCts?.Token ?? CancellationToken.None,
+                    modDirectoryHint: modHint);
+                if (ok)
+                {
+                    _chat?.Print("[Drag And Drop Texturing] Cross-body transfer maps installed. Re-applying overlays.");
+                    try { Framework.RunOnFrameworkThread(() => DragAndDropTextures?.RebuildAllCategories()); } catch { }
+                }
+                else if (Interlocked.Exchange(ref _tbseMapsFailureReported, 1) == 0)
+                {
+                    _chat?.PrintError("[Drag And Drop Texturing] Could not fetch the cross-body transfer maps. Gender-converted overlays stay unconverted until the next rebuild retries.");
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            _pluginLog?.Error(ex, "Failed handling a missing cross-body transfer map.");
+        }
     }
 
     private void OnCommand(string command, string args)

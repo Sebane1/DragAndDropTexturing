@@ -3,6 +3,7 @@ using FFXIVLooseTextureCompiler.ImageProcessing;
 using FFXIVLooseTextureCompiler.PathOrganization;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace DragAndDropTexturing.Overlays
@@ -23,7 +24,8 @@ namespace DragAndDropTexturing.Overlays
             out string emissivePath,
             out Vector4 tintColor,
             out Vector4 glowTintColor,
-            out string overlayKey)
+            out string overlayKey,
+            out int blendMode)
         {
             diffusePath = overlay.DiffusePath;
             normalPath = overlay.NormalPath;
@@ -41,6 +43,10 @@ namespace DragAndDropTexturing.Overlays
 
             var effectiveRows = ProteusColorTableHelper.GetEffectiveRows(overlay.ColorTableRows, userRows);
             var rows = ProteusColorTableHelper.ToCompositorRows(effectiveRows);
+
+            blendMode = ProteusColorTableHelper.ComputeUniformBlendMode(
+                effectiveRows, !string.IsNullOrEmpty(overlay.IndexPath));
+
             bool needsBake = rows.Count > 0
                 || !string.IsNullOrEmpty(overlay.IndexPath)
                 || (overlay.CoverageMaskPaths != null && overlay.CoverageMaskPaths.Count > 0)
@@ -51,14 +57,36 @@ namespace DragAndDropTexturing.Overlays
 
             if (needsBake)
             {
-                var baked = ProteusOverlayCompositor.BakeResolvedOverlay(
-                    overlay.DiffusePath,
-                    overlay.NormalPath,
-                    overlay.IndexPath,
-                    overlay.GenerateDiffuse,
-                    rows,
-                    overlay.CoverageMaskPaths,
-                    cacheKey);
+                // Reuse the previous bake while its textures are still in the session virtual file system.
+                string dMem = $"memory:\\proteus_{cacheKey}_d";
+                string eMem = $"memory:\\proteus_{cacheKey}_e";
+                string nMem = $"memory:\\proteus_{cacheKey}_n";
+                bool emissiveExpected = rows.Count > 0 && rows.Values.Any(r => r.A.Emissive > 0f || r.B.Emissive > 0f);
+                bool hasNormal = !string.IsNullOrEmpty(overlay.NormalPath);
+
+                ProteusOverlayCompositor.BakeResult baked;
+                if (TexIO.VirtualFileSystem.ContainsKey(dMem)
+                    && TexIO.VirtualFileSystem.ContainsKey(eMem) == emissiveExpected
+                    && TexIO.VirtualFileSystem.ContainsKey(nMem) == hasNormal)
+                {
+                    baked = new ProteusOverlayCompositor.BakeResult
+                    {
+                        DiffuseMemoryPath = dMem,
+                        EmissiveMemoryPath = emissiveExpected ? eMem : null,
+                        NormalMemoryPath = hasNormal ? nMem : null,
+                    };
+                }
+                else
+                {
+                    baked = ProteusOverlayCompositor.BakeResolvedOverlay(
+                        overlay.DiffusePath,
+                        overlay.NormalPath,
+                        overlay.IndexPath,
+                        overlay.GenerateDiffuse,
+                        rows,
+                        overlay.CoverageMaskPaths,
+                        cacheKey);
+                }
 
                 if (baked != null)
                 {
@@ -105,7 +133,8 @@ namespace DragAndDropTexturing.Overlays
             string maskPath,
             string emissivePath,
             Vector4 tintColor,
-            Vector4 glowTintColor)
+            Vector4 glowTintColor,
+            int blendMode = 0)
         {
             if (!string.IsNullOrEmpty(diffusePath))
             {
@@ -116,12 +145,14 @@ namespace DragAndDropTexturing.Overlays
                     item.Base = diffusePath;
                     item.BaseUV = overlay.UVType;
                     item.BaseTint = tintColor;
+                    item.BaseBlendMode = blendMode;
                 }
                 else if (!item.BaseOverlays.Contains(diffusePath))
                 {
                     item.BaseOverlays.Add(diffusePath);
                     item.BaseOverlayUVs.Add(overlay.UVType);
                     item.BaseOverlayTints.Add(tintColor);
+                    item.BaseOverlayBlendModes.Add(blendMode);
                 }
             }
 

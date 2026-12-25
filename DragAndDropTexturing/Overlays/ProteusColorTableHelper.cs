@@ -110,7 +110,53 @@ namespace DragAndDropTexturing.Overlays
                 Diffuse = sub.Diffuse,
                 Emissive = sub.Emissive,
                 Opacity = sub.Opacity,
+                Blend = sub.Blend,
             };
+        }
+
+        /// <summary>Whether a sub-row carries no authored intent (default white, no emissive, opacity or blend).</summary>
+        public static bool IsDefaultSubRow(AdvancedColorSubRow sub)
+        {
+            if (sub == null)
+                return true;
+
+            string diffuse = sub.Diffuse?.Trim();
+            bool white = string.IsNullOrEmpty(diffuse)
+                || diffuse is "#FFFFFF" or "#FFF" or "FFFFFF" or "FFF";
+            return white && sub.Emissive == 0f && sub.Opacity == 0
+                && string.IsNullOrWhiteSpace(sub.Blend);
+        }
+
+        /// <summary>The single blend mode every non-default sub-row agrees on, or Normal when they are mixed.</summary>
+        public static int ComputeUniformBlendMode(IList<AdvancedColorTableRow> rows, bool hasIndex)
+        {
+            if (rows == null || rows.Count == 0)
+                return (int)LayerBlendMode.Normal;
+
+            if (!hasIndex)
+            {
+                var row16 = rows.FirstOrDefault(r => r.Row == 16);
+                if (IsDefaultSubRow(row16?.SubRowA))
+                    return (int)LayerBlendMode.Normal;
+                return AdvancedOverlayParser.MapRowBlendToLayerMode(row16.SubRowA.Blend);
+            }
+
+            int? uniform = null;
+            foreach (var row in rows)
+            {
+                foreach (var sub in new[] { row.SubRowA, row.SubRowB })
+                {
+                    if (IsDefaultSubRow(sub))
+                        continue;
+
+                    int mode = AdvancedOverlayParser.MapRowBlendToLayerMode(sub.Blend);
+                    if (uniform == null)
+                        uniform = mode;
+                    else if (uniform != mode)
+                        return (int)LayerBlendMode.Normal;
+                }
+            }
+            return uniform ?? (int)LayerBlendMode.Normal;
         }
 
         public static Vector4 SubRowToTint(AdvancedColorSubRow sub)

@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using FFXIVLooseTextureCompiler.ImageProcessing;
 
 namespace DragAndDropTexturing.Overlays
 {
@@ -12,11 +13,14 @@ namespace DragAndDropTexturing.Overlays
         public string Name { get; set; }
         public string Author { get; set; }
 
-        /// <summary>Unconditional overlays when the mod has no Penumbra option groups.</summary>
+        /// <summary>Unconditional overlays, which win over <see cref="OptionGroups"/> when present.</summary>
         public List<AdvancedOverlay> Overlays { get; set; }
 
         public List<AdvancedOptionGroup> OptionGroups { get; set; }
         public List<AdvancedColorTableRow> ColorTableRows { get; set; }
+
+        /// <summary>Looks the mod author shipped (<see cref="AdvancedPreset"/>).</summary>
+        public List<AdvancedPreset> Presets { get; set; }
     }
 
     public class AdvancedOptionGroup
@@ -75,11 +79,24 @@ namespace DragAndDropTexturing.Overlays
 
         /// <summary>Opacity adjustment −100…100. Zero = no change.</summary>
         public int Opacity { get; set; }
+
+        /// <summary>The Proteus RowBlend name for how this sub-row's art combines with what is beneath it.</summary>
+        public string Blend { get; set; }
     }
 
     public class ResolvedAdvancedOverlay
     {
         public string ModName { get; set; }
+
+        /// <summary>The Penumbra mod directory this overlay was collected from.</summary>
+        public string ModDirectory { get; set; }
+
+        /// <summary>Penumbra option group the overlay came from, null when unconditional.</summary>
+        public string OptionGroupName { get; set; }
+
+        /// <summary>Option name within the group, null when unconditional.</summary>
+        public string OptionLabel { get; set; }
+
         public string TargetBodyPart { get; set; } // "body", "face", "hair", "tail", "eyes", "eyebrows"
         public string UVType { get; set; } // "bibo", "gen3", "tbse", etc.
         public string DiffusePath { get; set; }
@@ -115,7 +132,10 @@ namespace DragAndDropTexturing.Overlays
                 return list;
             }
 
-            throw new JsonSerializationException($"Expected string or array for MaterialGamePath, got {reader.TokenType}.");
+            // An unexpected token type must not sink the whole sidecar parse.
+            System.Diagnostics.Debug.WriteLine($"[AdvancedOverlayParser] MaterialGamePath unexpected token {reader.TokenType}, treating as absent.");
+            reader.Skip();
+            return null;
         }
 
         public override void WriteJson(JsonWriter writer, List<string> value, JsonSerializer serializer)
@@ -145,6 +165,25 @@ namespace DragAndDropTexturing.Overlays
 
         public static Dictionary<string, List<ResolvedAdvancedOverlay>> ActiveOverlays { get; set; } =
             new Dictionary<string, List<ResolvedAdvancedOverlay>>();
+
+        /// <summary>Presets shipped by scanned mods, keyed by Penumbra mod directory.</summary>
+        public static Dictionary<string, ModPresetEntry> ModPresets { get; set; } =
+            new Dictionary<string, ModPresetEntry>();
+
+        public class ModPresetEntry
+        {
+            /// <summary>The Penumbra mod directory the presets (and the sidecar) belong to.</summary>
+            public string ModDirectory { get; set; }
+
+            public string ModName { get; set; }
+            public List<AdvancedPreset> Presets { get; set; } = new List<AdvancedPreset>();
+
+            /// <summary>The sidecar the presets came from.</summary>
+            public AdvancedOverlayMod Metadata { get; set; }
+
+            /// <summary>Directory the sidecar's texture paths resolve against.</summary>
+            public string SidecarRoot { get; set; }
+        }
 
         /// <summary>
         /// Locates a Proteus/overlay sidecar. Checks Proteus/metadata.json first, then legacy locations.
@@ -254,7 +293,7 @@ namespace DragAndDropTexturing.Overlays
 
             if (!string.IsNullOrEmpty(sourceBodyType))
             {
-                uvType = sourceBodyType.Trim().ToLowerInvariant();
+                uvType = NormalizeSourceBodyType(sourceBodyType);
             }
 
             if (materialPaths == null)
@@ -279,20 +318,133 @@ namespace DragAndDropTexturing.Overlays
 
                 if (string.IsNullOrEmpty(uvType))
                 {
-                    if (lower.Contains("_bibo"))
-                        uvType = "bibo";
-                    else if (lower.Contains("_gen3") || lower.Contains("_eve") || lower.Contains("tfgen3"))
-                        uvType = "gen3";
-                    else if (lower.Contains("_tbse"))
-                        uvType = "tbse";
-                    else if (lower.Contains("_gen2"))
-                        uvType = "gen2";
-                    else if (lower.Contains("otopop"))
-                        uvType = "otopop";
-                    else if (lower.Contains("relala"))
-                        uvType = "relala";
+                    uvType = InferBodyLayoutFromMaterialPath(lower);
                 }
             }
+        }
+
+        /// <summary>
+        /// Reads the body layout an overlay's art is drawn in from one of its material game paths,
+        /// relabelling men's-group body materials to the men's layouts.
+        /// </summary>
+        private static string InferBodyLayoutFromMaterialPath(string lowerPath)
+        {
+            if (lowerPath.EndsWith("_bibo.mtrl", StringComparison.OrdinalIgnoreCase))
+                return "bibo";
+            if (lowerPath.EndsWith("_eve.mtrl", StringComparison.OrdinalIgnoreCase))
+                return "gen3";
+
+            if (lowerPath.Contains("/obj/body/", StringComparison.OrdinalIgnoreCase))
+            {
+                char? group = GroupOfRaceCode(HumanCodeFromPath(lowerPath));
+                if (lowerPath.EndsWith("_b.mtrl", StringComparison.OrdinalIgnoreCase))
+                    return group == 'M' ? "tbse" : "gen3";
+                if (lowerPath.EndsWith("_a.mtrl", StringComparison.OrdinalIgnoreCase))
+                    return group == 'M' ? "vanillamale" : "gen2";
+            }
+
+            // Legacy DDT substring checks.
+            if (lowerPath.Contains("_bibo"))
+                return "bibo";
+            if (lowerPath.Contains("_gen3") || lowerPath.Contains("_eve") || lowerPath.Contains("tfgen3"))
+                return "gen3";
+            if (lowerPath.Contains("_tbse"))
+                return "tbse";
+            if (lowerPath.Contains("_gen2"))
+                return "gen2";
+            if (lowerPath.Contains("otopop"))
+                return "otopop";
+            if (lowerPath.Contains("relala"))
+                return "relala";
+            return "";
+        }
+
+        /// <summary>'F' or 'M' by a race code's first two digits, null for a layout of its own.</summary>
+        private static char? GroupOfRaceCode(string? code)
+        {
+            if (code == null || code.Length != 5 || (code[0] != 'c' && code[0] != 'C'))
+                return null;
+            if (!int.TryParse(code.Substring(1, 2), out int race))
+                return null;
+            if (race is 11 or 12 or 15)
+                return null;
+            return race % 2 == 0 ? 'F' : 'M';
+        }
+
+        /// <summary>"c0101" from <c>chara/human/c0101/…</c>, else null (Proteus's HumanCode).</summary>
+        private static string? HumanCodeFromPath(string lowerPath)
+        {
+            const string prefix = "chara/human/";
+            if (!lowerPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return null;
+            int slash = lowerPath.IndexOf('/', prefix.Length);
+            return slash > prefix.Length ? lowerPath.Substring(prefix.Length, slash - prefix.Length) : null;
+        }
+
+        /// <summary>Maps Proteus's SourceBodyType vocabulary onto DDT's layout keywords.</summary>
+        public static string NormalizeSourceBodyType(string sourceBodyType)
+        {
+            if (string.IsNullOrEmpty(sourceBodyType))
+                return "";
+
+            string normalized = sourceBodyType.Trim().ToLowerInvariant();
+            if (normalized is "male vanilla" or "vanilla male" or "vanilla_male" or "vanillamale")
+                return "vanillamale";
+            return normalized;
+        }
+
+        /// <summary>
+        /// Proteus RowBlend names in enum order (Paint=0 … Replace=5), for the color editor's combo.
+        /// </summary>
+        public static readonly string[] RowBlendNames = { "Paint", "Multiply", "Screen", "Overlay", "Add", "Replace" };
+
+        /// <summary>Maps a Proteus RowBlend name or enum integer to a DDT <see cref="LayerBlendMode"/>.</summary>
+        public static int MapRowBlendToLayerMode(string blend)
+        {
+            if (string.IsNullOrWhiteSpace(blend))
+                return (int)LayerBlendMode.Normal;
+
+            string trimmed = blend.Trim();
+
+            // Proteus also writes the enum integers (Paint=0 … Replace=5).
+            if (int.TryParse(trimmed, out int numeric))
+            {
+                switch (numeric)
+                {
+                    case 1: return (int)LayerBlendMode.Multiply;
+                    case 2: return (int)LayerBlendMode.Screen;
+                    case 3: return (int)LayerBlendMode.Overlay;
+                    case 4: return (int)LayerBlendMode.Add;
+                    default: return (int)LayerBlendMode.Normal; // Paint (0), Replace (5), unknown
+                }
+            }
+
+            switch (trimmed.ToLowerInvariant())
+            {
+                case "multiply": return (int)LayerBlendMode.Multiply;
+                case "screen": return (int)LayerBlendMode.Screen;
+                case "overlay": return (int)LayerBlendMode.Overlay;
+                case "add": return (int)LayerBlendMode.Add;
+                default: return (int)LayerBlendMode.Normal; // paint, replace, unknown
+            }
+        }
+
+        /// <summary>The <see cref="RowBlendNames"/> index a sub-row's Blend string selects (0 for absent/unknown).</summary>
+        public static int RowBlendToComboIndex(string blend)
+        {
+            if (string.IsNullOrWhiteSpace(blend))
+                return 0;
+
+            string trimmed = blend.Trim();
+            if (int.TryParse(trimmed, out int numeric) && numeric >= 0 && numeric < RowBlendNames.Length)
+                return numeric;
+
+            for (int i = 0; i < RowBlendNames.Length; i++)
+            {
+                if (string.Equals(RowBlendNames[i], trimmed, StringComparison.OrdinalIgnoreCase))
+                    return i;
+            }
+            return 0;
         }
 
         public static bool IsShaderOnlyOverlay(AdvancedOverlay overlay)

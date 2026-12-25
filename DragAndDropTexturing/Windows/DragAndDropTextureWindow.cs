@@ -354,7 +354,8 @@ namespace RoleplayingVoice
                         out var emissivePath,
                         out var tintColor,
                         out var glowTintColor,
-                        out var overlayKey))
+                        out var overlayKey,
+                        out var blendMode))
                     {
                         continue;
                     }
@@ -368,7 +369,7 @@ namespace RoleplayingVoice
                     }
 
                     ProteusOverlayApplyHelper.ApplyToTextureSet(
-                        item, activeOverlay, diffusePath, normalPath, maskPath, emissivePath, tintColor, glowTintColor);
+                        item, activeOverlay, diffusePath, normalPath, maskPath, emissivePath, tintColor, glowTintColor, blendMode);
                 }
                 catch (Exception e)
                 {

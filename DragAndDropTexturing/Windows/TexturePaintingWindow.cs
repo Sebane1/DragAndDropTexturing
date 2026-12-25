@@ -811,7 +811,9 @@ namespace DragAndDropTexturing.Windows
                     if (_uvBridge.IsActive)
                     {
                         ImGui.TextColored(new Vector4(0.4f, 0.9f, 0.5f, 1f), $"UV bridge active: painting {canvasLabel} canvas on {previewLabel} preview");
-                        if (!string.IsNullOrEmpty(_uvBridge.ForwardMapPath))
+                        if (!string.IsNullOrEmpty(_uvBridge.ActiveRouteDescription))
+                            ImGui.TextWrapped($"Route: {_uvBridge.ActiveRouteDescription}");
+                        else if (!string.IsNullOrEmpty(_uvBridge.ForwardMapPath))
                             ImGui.TextWrapped($"Display map: {System.IO.Path.GetFileName(_uvBridge.ForwardMapPath)}");
                     }
                     else if (!string.Equals(canvasLabel, previewLabel, StringComparison.OrdinalIgnoreCase) && canvasLabel != "?" && previewLabel != "?")
@@ -2276,14 +2278,13 @@ namespace DragAndDropTexturing.Windows
             if (_renderer == null || !_gpuPaintInitialized || _previewLayerSyncRunning)
                 return;
 
-            if (!_uvBridgeEnabled || !_uvBridge.IsActive || string.IsNullOrEmpty(_uvBridge.ForwardMapPath))
+            if (!_uvBridgeEnabled || !_uvBridge.IsActive || !_uvBridge.HasForwardTransfer)
                 return;
 
             EnsurePreviewPaintLayers();
             if (!_renderer.PreviewPaintReady)
                 return;
 
-            string mapPath = _uvBridge.ForwardMapPath;
             int texW = _renderer.PaintTexWidth;
             int texH = _renderer.PaintTexHeight;
 
@@ -2317,7 +2318,7 @@ namespace DragAndDropTexturing.Windows
                     if (!paintOnly && baseBgra != null)
                     {
                         using var baseBitmap = BitmapFromBgra(baseBgra, texW, texH);
-                        using var previewBase = UVTransferMap.ApplyTransferMap(baseBitmap, mapPath);
+                        using var previewBase = _uvBridge.TransferToPreview(baseBitmap);
                         if (previewBase != null)
                         {
                             previewBaseBgra = new byte[texW * texH * 4];
@@ -2331,7 +2332,7 @@ namespace DragAndDropTexturing.Windows
                     if (paintBgra != null)
                     {
                         using var paintBitmap = BitmapFromBgra(paintBgra, texW, texH);
-                        using var previewPaint = UVTransferMap.ApplyTransferMap(paintBitmap, mapPath);
+                        using var previewPaint = _uvBridge.TransferToPreview(paintBitmap);
                         if (previewPaint != null)
                         {
                             previewPaintRgba = new byte[texW * texH * 4];

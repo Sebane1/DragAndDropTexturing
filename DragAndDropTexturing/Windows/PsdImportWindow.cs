@@ -733,9 +733,11 @@ namespace DragAndDropTexturing.Windows
                 if (layer.Selected && layer.OverrideTypeIndex == overrideTypeIndex && layer.BodyPartIndex == 0) // Body only for Top/Bottom slots
                 {
                     string inputPng = layer.PngPath;
+
+                    // Same-layout conversions for the flat texture-space preview.
                     bool convertToGen3 = isGen3 && layer.BodyTypeIndex == 1; // Bibo+ -> Gen3
                     bool convertToBibo = isBibo && layer.BodyTypeIndex == 2; // Gen3 -> Bibo+
-                    
+
                     if (convertToGen3 || convertToBibo)
                     {
                         string convertedPath = Path.Combine(_tempDir, Path.GetFileNameWithoutExtension(layer.PngPath) + (convertToGen3 ? "_gen3" : "_bibo") + ".png");
@@ -745,6 +747,28 @@ namespace DragAndDropTexturing.Windows
                             if (convertToBibo) FFXIVLooseTextureCompiler.FastUVTransfer.Gen3ToBibo(inputPng, convertedPath);
                         }
                         inputPng = convertedPath;
+                    }
+                    else if (layer.BodyTypeIndex == 3)
+                    {
+                        // Carry the TBSE art into the preview base's layout, keeping the original if the maps are missing.
+                        string tbseTarget = isGen3 ? "gen3" : isBibo ? "bibo" : "vanillamale";
+                        string convertedPath = Path.Combine(_tempDir, Path.GetFileNameWithoutExtension(layer.PngPath) + $"_to_{tbseTarget}.png");
+                        if (!File.Exists(convertedPath))
+                        {
+                            FFXIVLooseTextureCompiler.FastUVTransfer.ConvertSheet(inputPng, convertedPath, "tbse", tbseTarget);
+                        }
+                        if (File.Exists(convertedPath)) inputPng = convertedPath;
+                    }
+                    else if (!isGen3 && !isBibo && (layer.BodyTypeIndex == 1 || layer.BodyTypeIndex == 2))
+                    {
+                        // Women's art on a male (vanilla) preview base converts into the vanilla-male sheet.
+                        string source = layer.BodyTypeIndex == 1 ? "bibo" : "gen3";
+                        string convertedPath = Path.Combine(_tempDir, Path.GetFileNameWithoutExtension(layer.PngPath) + "_to_vanillamale.png");
+                        if (!File.Exists(convertedPath))
+                        {
+                            FFXIVLooseTextureCompiler.FastUVTransfer.ConvertSheet(inputPng, convertedPath, source, "vanillamale");
+                        }
+                        if (File.Exists(convertedPath)) inputPng = convertedPath;
                     }
 
                     if (File.Exists(inputPng))
