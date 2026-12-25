@@ -103,7 +103,7 @@ public sealed class Plugin : IDalamudPlugin
         _chat = chatGui;
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         // RunMigrations();
-        FFXIVLooseTextureCompiler.FastUVTransfer.EnableCrossSexConversion = Configuration.EnableCrossGenderConversion;
+        FFXIVLooseTextureCompiler.FastUVTransfer.EnableCrossGenderConversion = Configuration.EnableCrossGenderConversion;
         _tbseMapsCts = new CancellationTokenSource();
         LooseTextureCompilerCore.TbseTransferMaps.MapsMissing += OnTbseMapsMissing;
         DragAndDropTextures = PluginInterface.Create<DragAndDropTextureWindow>();

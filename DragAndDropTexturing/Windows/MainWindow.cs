@@ -504,7 +504,7 @@ public class MainWindow : Window, IDisposable
                 if (ImGui.Checkbox(Translator.LocalizeUI("Convert Overlays Between Body Genders"), ref crossGender))
                 {
                     Plugin.Configuration.EnableCrossGenderConversion = crossGender;
-                    FFXIVLooseTextureCompiler.FastUVTransfer.EnableCrossSexConversion = crossGender;
+                    FFXIVLooseTextureCompiler.FastUVTransfer.EnableCrossGenderConversion = crossGender;
                     Plugin.Configuration.Save();
 
                     var ddtForRebuild = Plugin.DragAndDropTextures;
@@ -513,7 +513,7 @@ public class MainWindow : Window, IDisposable
                         ddtForRebuild.RebuildAllCategories();
                     }
                 }
-                ImGui.TextWrapped(Translator.LocalizeUI("When enabled, overlays designed for the other body sex are carried across automatically: women's Bibo+/Gen3/Gen2 art is converted onto men's bodies (TBSE or vanilla male) through the bibo/TBSE transfer maps, and men's TBSE art onto women's bodies. The maps are a one-time download (about 25 MB) from the Proteus release channel, fetched the first time a conversion needs them."));
+                ImGui.TextWrapped(Translator.LocalizeUI("When enabled, overlays designed for the other body gender are carried across automatically: women's Bibo+/Gen3/Gen2 art is converted onto men's bodies (TBSE or vanilla male) through the bibo/TBSE transfer maps, and men's TBSE art onto women's bodies. The maps are a one-time download (about 25 MB) from the Proteus release channel, fetched the first time a conversion needs them."));
                 ImGui.EndTabItem();
             }
 
