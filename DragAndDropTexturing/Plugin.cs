@@ -105,6 +105,8 @@ public sealed class Plugin : IDalamudPlugin
         // RunMigrations();
         FFXIVLooseTextureCompiler.FastUVTransfer.EnableCrossGenderConversion = Configuration.EnableCrossGenderConversion;
         FFXIVLooseTextureCompiler.ImageProcessing.SkinToneSuppressor.GlobalStrength = Configuration.SkinToneSuppression;
+        FFXIVLooseTextureCompiler.ImageProcessing.D3D11Backend.Enabled = Configuration.UseD3D11Layering;
+        FFXIVLooseTextureCompiler.ImageProcessing.DecodeCache.Enabled = Configuration.UseDecodeCache;
         _tbseMapsCts = new CancellationTokenSource();
         LooseTextureCompilerCore.TbseTransferMaps.MapsMissing += OnTbseMapsMissing;
         DragAndDropTextures = PluginInterface.Create<DragAndDropTextureWindow>();
