@@ -532,7 +532,7 @@ public class MainWindow : Window, IDisposable
                 }
                 ImGui.Spacing();
                 bool useD3D11 = Plugin.Configuration.UseD3D11Layering;
-                if (ImGui.Checkbox(Translator.LocalizeUI("Use D3D11 Layering (experimental)"), ref useD3D11)) {
+                if (ImGui.Checkbox(Translator.LocalizeUI("Use D3D11 Layering"), ref useD3D11)) {
                     Plugin.Configuration.UseD3D11Layering = useD3D11;
                     FFXIVLooseTextureCompiler.ImageProcessing.D3D11Backend.Enabled = useD3D11;
                     Plugin.Configuration.Save();
@@ -542,17 +542,17 @@ public class MainWindow : Window, IDisposable
                     }
                 }
                 if (ImGui.IsItemHovered()) {
-                    ImGui.SetTooltip(Translator.LocalizeUI("Experimental: routes layer compositing through the D3D11 backend instead of ComputeSharp. Output is parity-checked against the legacy path and falls back automatically on any failure."));
+                    ImGui.SetTooltip(Translator.LocalizeUI("Routes layer compositing and texture transfers through the D3D11 backend. Output is parity-checked against the legacy path and falls back automatically to ComputeSharp or CPU on any failure."));
                 }
                 ImGui.Spacing();
                 bool useDecodeCache = Plugin.Configuration.UseDecodeCache;
-                if (ImGui.Checkbox(Translator.LocalizeUI("Cache Decoded Textures On Disk (experimental)"), ref useDecodeCache)) {
+                if (ImGui.Checkbox(Translator.LocalizeUI("Cache Decoded Textures On Disk"), ref useDecodeCache)) {
                     Plugin.Configuration.UseDecodeCache = useDecodeCache;
                     FFXIVLooseTextureCompiler.ImageProcessing.DecodeCache.Enabled = useDecodeCache;
                     Plugin.Configuration.Save();
                 }
                 if (ImGui.IsItemHovered()) {
-                    ImGui.SetTooltip(Translator.LocalizeUI("Experimental: stores decoded texture pixels in a disk cache so repeat compiles read them back instead of decoding again. Keeps system RAM free on low-memory machines."));
+                    ImGui.SetTooltip(Translator.LocalizeUI("Stores decoded texture pixels in a disk cache so repeat compiles read them back instead of decoding again. Keeps system RAM free on low-memory machines."));
                 }
                 ImGui.EndTabItem();
             }

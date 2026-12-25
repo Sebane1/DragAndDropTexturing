@@ -35,10 +35,10 @@ public class Configuration : IPluginConfiguration
     public bool EnableCrossGenderConversion { get; set; } = true;
     /// <summary>Global strength for fading skin-tone influence under overlays, mirroring Proteus's suppression slider.</summary>
     public float SkinToneSuppression { get; set; } = 1f;
-    /// <summary>Experimental: route layer compositing through the D3D11 backend instead of ComputeSharp for parity testing.</summary>
-    public bool UseD3D11Layering { get; set; } = false;
-    /// <summary>Experimental flag to cache decoded pixels on disk so repeat compiles skip re-decoding files.</summary>
-    public bool UseDecodeCache { get; set; } = false;
+    /// <summary>Routes layer compositing through the D3D11 backend with per-operation fallback to ComputeSharp and CPU.</summary>
+    public bool UseD3D11Layering { get; set; } = true;
+    /// <summary>Caches decoded pixels on disk so repeat compiles skip re-decoding files.</summary>
+    public bool UseDecodeCache { get; set; } = true;
     public int LastKnownRace { get; set; } = -1;
     public int LastKnownClan { get; set; } = -1;
     public int LastKnownGender { get; set; } = -1;
