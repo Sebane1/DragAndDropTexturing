@@ -104,6 +104,7 @@ public sealed class Plugin : IDalamudPlugin
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         // RunMigrations();
         FFXIVLooseTextureCompiler.FastUVTransfer.EnableCrossGenderConversion = Configuration.EnableCrossGenderConversion;
+        FFXIVLooseTextureCompiler.ImageProcessing.SkinToneSuppressor.GlobalStrength = Configuration.SkinToneSuppression;
         _tbseMapsCts = new CancellationTokenSource();
         LooseTextureCompilerCore.TbseTransferMaps.MapsMissing += OnTbseMapsMissing;
         DragAndDropTextures = PluginInterface.Create<DragAndDropTextureWindow>();

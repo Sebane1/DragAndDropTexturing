@@ -514,6 +514,22 @@ public class MainWindow : Window, IDisposable
                     }
                 }
                 ImGui.TextWrapped(Translator.LocalizeUI("When enabled, overlays designed for the other body gender are carried across automatically: women's Bibo+/Gen3/Gen2 art is converted onto men's bodies (TBSE or vanilla male) through the bibo/TBSE transfer maps, and men's TBSE art onto women's bodies. The maps are a one-time download (about 25 MB) from the Proteus release channel, fetched the first time a conversion needs them."));
+                ImGui.Spacing();
+                float skinSuppression = Plugin.Configuration.SkinToneSuppression;
+                if (ImGui.SliderFloat(Translator.LocalizeUI("Skin-tint suppression"), ref skinSuppression, 0f, 1f, "%.2f")) {
+                    Plugin.Configuration.SkinToneSuppression = skinSuppression;
+                    FFXIVLooseTextureCompiler.ImageProcessing.SkinToneSuppressor.GlobalStrength = skinSuppression;
+                    Plugin.Configuration.Save();
+                }
+                if (ImGui.IsItemHovered()) {
+                    ImGui.SetTooltip(Translator.LocalizeUI("How strongly overlays resist being tinted by your skin tone, the same slider Proteus exposes. Individual sidecars can override it per overlay with their own SkinToneMask value."));
+                }
+                if (ImGui.IsItemDeactivatedAfterEdit()) {
+                    var ddtForRebuild = Plugin.DragAndDropTextures;
+                    if (ddtForRebuild != null) {
+                        ddtForRebuild.RebuildAllCategories();
+                    }
+                }
                 ImGui.EndTabItem();
             }
 

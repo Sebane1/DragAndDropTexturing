@@ -33,6 +33,8 @@ public class Configuration : IPluginConfiguration
     public int FallbackBodyType { get; set; } = 0; // 0 = Auto-detect, 1 = Vanilla, 2 = Bibo+, 3 = Gen3, 4 = TBSE, 5 = Otopop
     /// <summary>Carries overlay art between body genders through the bibo/TBSE transfer maps.</summary>
     public bool EnableCrossGenderConversion { get; set; } = true;
+    /// <summary>Global strength for fading skin-tone influence under overlays, mirroring Proteus's suppression slider.</summary>
+    public float SkinToneSuppression { get; set; } = 1f;
     public int LastKnownRace { get; set; } = -1;
     public int LastKnownClan { get; set; } = -1;
     public int LastKnownGender { get; set; } = -1;

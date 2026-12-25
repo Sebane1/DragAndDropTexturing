@@ -140,12 +140,14 @@ namespace DragAndDropTexturing.Overlays
             {
                 MergeNormalAlphaIntoDiffuse(ref diffusePath, ref normalPath, overlay.NormalPath, overlay.DiffusePath);
 
+                float skinToneMask = Math.Clamp(overlay.SkinToneMask ?? 1f, 0f, 1f);
                 if (string.IsNullOrEmpty(item.Base))
                 {
                     item.Base = diffusePath;
                     item.BaseUV = overlay.UVType;
                     item.BaseTint = tintColor;
                     item.BaseBlendMode = blendMode;
+                    item.BaseSkinToneMask = skinToneMask;
                 }
                 else if (!item.BaseOverlays.Contains(diffusePath))
                 {
@@ -153,6 +155,7 @@ namespace DragAndDropTexturing.Overlays
                     item.BaseOverlayUVs.Add(overlay.UVType);
                     item.BaseOverlayTints.Add(tintColor);
                     item.BaseOverlayBlendModes.Add(blendMode);
+                    item.BaseOverlaySkinToneMasks.Add(skinToneMask);
                 }
             }
 

@@ -108,6 +108,9 @@ namespace DragAndDropTexturing.Overlays
         public List<string> CoverageMaskPaths { get; set; } = new List<string>();
         /// <summary>True when overlay requires Proteus gear/shader path (skipped by DDT bake).</summary>
         public bool RequiresShaderPath { get; set; }
+
+        /// <summary>0 to 1 skin-tone masking strength from the sidecar, null = full masking.</summary>
+        public float? SkinToneMask { get; set; }
     }
 
     /// <summary>Deserialises MaterialGamePath as either a JSON string or array of strings.</summary>
@@ -519,6 +522,7 @@ namespace DragAndDropTexturing.Overlays
                 MaskPath = materialMaskPath,
                 IndexPath = indexPath,
                 GenerateDiffuse = overlay.GenerateDiffuse,
+                SkinToneMask = overlay.SkinToneMask,
                 ColorTableRows = colorTableRows != null ? new List<AdvancedColorTableRow>(colorTableRows) : null,
                 CoverageMaskPaths = combinedCoverageMasks,
             };

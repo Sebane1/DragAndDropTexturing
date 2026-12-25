@@ -265,7 +265,7 @@ namespace RoleplayingVoice
             if (uvType == UVMapType.Base)
             {
                 if (string.IsNullOrEmpty(item.Base)) { item.Base = file; item.BaseUV = sourceUV; item.BaseTint = tint ?? System.Numerics.Vector4.One; item.BaseBlendMode = blendMode; }
-                else if (!item.BaseOverlays.Contains(file)) { item.BaseOverlays.Add(file); item.BaseOverlayUVs.Add(sourceUV); item.BaseOverlayTints.Add(tint ?? System.Numerics.Vector4.One); item.BaseOverlayBlendModes.Add(blendMode); }
+                else if (!item.BaseOverlays.Contains(file)) { item.BaseOverlays.Add(file); item.BaseOverlayUVs.Add(sourceUV); item.BaseOverlayTints.Add(tint ?? System.Numerics.Vector4.One); item.BaseOverlayBlendModes.Add(blendMode); item.BaseOverlaySkinToneMasks.Add(1f); }
             }
             else if (uvType == UVMapType.Normal)
             {
