@@ -25,6 +25,7 @@ namespace DragAndDropTexturing
         private AudioReaderHooks _audioReader;
         private System.Collections.Concurrent.ConcurrentQueue<Action> _mainThreadActions = new System.Collections.Concurrent.ConcurrentQueue<Action>();
         private System.Threading.CancellationTokenSource _rebuildDebounce = null;
+        private volatile bool _disposed = false;
         private readonly object _debounceLock = new object();
 
         // Track which layers are currently active
@@ -815,10 +816,12 @@ namespace DragAndDropTexturing
 
         private void TriggerHotswapRebuild()
         {
+            if (_disposed) return;
             // Debounce: cancel any pending rebuild and restart the timer.
             // This collapses rapid kills into a single ScheduleRegeneration call.
             lock (_debounceLock)
             {
+                if (_disposed) return;
                 _rebuildDebounce?.Cancel();
                 _rebuildDebounce = new System.Threading.CancellationTokenSource();
                 var token = _rebuildDebounce.Token;
@@ -923,16 +926,30 @@ namespace DragAndDropTexturing
 
         public void Dispose()
         {
+            lock (_debounceLock)
+            {
+                _disposed = true;
+                try { _rebuildDebounce?.Cancel(); } catch { }
+                try { _rebuildDebounce?.Dispose(); } catch { }
+                _rebuildDebounce = null;
+            }
             SavePersistedStates();
             if (_emoteReader != null)
             {
                 _emoteReader.OnEmote -= OnEmote;
+            }
+            if (_actionReader != null)
+            {
+                _actionReader.OnActionUsed -= OnActionUsed;
             }
             if (_audioReader != null)
             {
                 _audioReader.OnSoundPlayed -= OnSoundPlayed;
             }
             Plugin.Framework.Update -= Framework_Update;
+            // ClientState is a long-lived Dalamud service; without this unsubscribe the dead
+            // manager stays pinned (and keeps saving state + triggering rebuilds on zone changes).
+            Plugin.ClientState.TerritoryChanged -= OnTerritoryChanged;
             _plugin.Chat.ChatMessage -= OnChatMessage;
         }
     }

@@ -213,7 +213,13 @@ public class MainWindow : Window, IDisposable
         return key.StartsWith(charName + "_", StringComparison.Ordinal);
     }
 
-    public void Dispose() { }
+    public void Dispose()
+    {
+        // Dalamud manages these textures through the shared TextureProvider; dropping our
+        // references lets the provider reclaim them. Neither type is disposable in this SDK.
+        _textureCache.Clear();
+        _uvPreviewTexture = null;
+    }
     public override void OnOpen()
     {
         base.OnOpen();
@@ -513,7 +519,7 @@ public class MainWindow : Window, IDisposable
                         ddtForRebuild.RebuildAllCategories();
                     }
                 }
-                ImGui.TextWrapped(Translator.LocalizeUI("When enabled, overlays designed for the other body gender are carried across automatically: women's Bibo+/Gen3/Gen2 art is converted onto men's bodies (TBSE or vanilla male) through the bibo/TBSE transfer maps, and men's TBSE art onto women's bodies. The maps are a one-time download (about 25 MB) from the Proteus release channel, fetched the first time a conversion needs them."));
+                ImGui.TextWrapped(Translator.LocalizeUI("When enabled, overlays designed for the other body gender are carried across automatically."));
                 ImGui.Spacing();
                 float skinSuppression = Plugin.Configuration.SkinToneSuppression;
                 if (ImGui.SliderFloat(Translator.LocalizeUI("Skin-tint suppression"), ref skinSuppression, 0f, 1f, "%.2f")) {
@@ -522,7 +528,7 @@ public class MainWindow : Window, IDisposable
                     Plugin.Configuration.Save();
                 }
                 if (ImGui.IsItemHovered()) {
-                    ImGui.SetTooltip(Translator.LocalizeUI("How strongly overlays resist being tinted by your skin tone, the same slider Proteus exposes. Individual sidecars can override it per overlay with their own SkinToneMask value."));
+                    ImGui.SetTooltip(Translator.LocalizeUI("How strongly overlays resist being tinted by your skin tone."));
                 }
                 if (ImGui.IsItemDeactivatedAfterEdit()) {
                     var ddtForRebuild = Plugin.DragAndDropTextures;
@@ -542,7 +548,7 @@ public class MainWindow : Window, IDisposable
                     }
                 }
                 if (ImGui.IsItemHovered()) {
-                    ImGui.SetTooltip(Translator.LocalizeUI("Routes layer compositing and texture transfers through the D3D11 backend. Output is parity-checked against the legacy path and falls back automatically to ComputeSharp or CPU on any failure."));
+                    ImGui.SetTooltip(Translator.LocalizeUI("Routes layer compositing and texture transfers through the D3D11 backend."));
                 }
                 ImGui.Spacing();
                 bool useDecodeCache = Plugin.Configuration.UseDecodeCache;
@@ -553,6 +559,16 @@ public class MainWindow : Window, IDisposable
                 }
                 if (ImGui.IsItemHovered()) {
                     ImGui.SetTooltip(Translator.LocalizeUI("Stores decoded texture pixels in a disk cache so repeat compiles read them back instead of decoding again. Keeps system RAM free on low-memory machines."));
+                }
+                ImGui.Spacing();
+                bool testApiEnabled = Plugin.Configuration.TestApiEnabled;
+                if (ImGui.Checkbox(Translator.LocalizeUI("Test API (localhost HTTP)"), ref testApiEnabled)) {
+                    Plugin.Configuration.TestApiEnabled = testApiEnabled;
+                    Plugin.Configuration.Save();
+                    Plugin.ToggleTestApi(testApiEnabled);
+                }
+                if (ImGui.IsItemHovered()) {
+                    ImGui.SetTooltip(Translator.LocalizeUI("Opens a localhost-only HTTP endpoint so an external test harness can drive exports and config against the live plugin. Leave off unless you are running automated tests."));
                 }
                 ImGui.EndTabItem();
             }

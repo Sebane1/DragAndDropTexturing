@@ -48,7 +48,15 @@ namespace DragAndDropTexturing.VideoPlayback
             if (_activeLayers.TryGetValue(layerId, out var existing))
             {
                 existing.Active = false;
+                // Cancel the old producer: ProducerLoop only exits via cancellation (it idle-spins
+                // otherwise), so without this a re-prepare strands a thread + ring buffer forever.
+                existing.ProducerCts?.Cancel();
                 _activeLayers.TryRemove(layerId, out _);
+                // Let the old producer unwind before starting a new one so its ReleaseStampResources
+                // cleanup can't race the fresh producer's stamp usage.
+                try { existing.ProducerTask?.Wait(2000); } catch { }
+                try { existing.ProducerCts?.Dispose(); } catch { }
+                existing.ProducerCts = null;
             }
 
             var state = new AnimatedLayerState
@@ -86,6 +94,9 @@ namespace DragAndDropTexturing.VideoPlayback
             {
                 state.Active = false;
                 state.ProducerCts?.Cancel();
+                try { state.ProducerTask?.Wait(2000); } catch { }
+                try { state.ProducerCts?.Dispose(); } catch { }
+                state.ProducerCts = null;
                 state.Status = "Stopped";
 
                 // Disable the Penumbra mod
@@ -152,6 +163,14 @@ namespace DragAndDropTexturing.VideoPlayback
             {
                 kvp.Value.Active = false;
                 kvp.Value.ProducerCts?.Cancel();
+            }
+            // Give producers a moment to unwind (they idle-spin on a 50ms tick) before the
+            // state dictionary is cleared underneath them.
+            foreach (var kvp in _activeLayers)
+            {
+                try { kvp.Value.ProducerTask?.Wait(500); } catch { }
+                try { kvp.Value.ProducerCts?.Dispose(); } catch { }
+                kvp.Value.ProducerCts = null;
             }
             StopPlayback();
             _activeLayers.Clear();
@@ -351,7 +370,7 @@ namespace DragAndDropTexturing.VideoPlayback
 
             // Start background producer thread to stay ahead of playback
             state.ProducerCts = new CancellationTokenSource();
-            Task.Run(() => ProducerLoop(state, state.ProducerCts.Token));
+            state.ProducerTask = Task.Run(() => ProducerLoop(state, state.ProducerCts.Token));
 
             _plugin.PluginLog.Information($"[AnimatedLayers] Prepared '{state.LayerId}': {state.FrameCount} frames (ring buffer={ringSize}), game path: {state.InternalGamePath}");
         }
@@ -543,10 +562,17 @@ namespace DragAndDropTexturing.VideoPlayback
 
         private void StopPlayback()
         {
-            _globalCts?.Cancel();
-            _running = false;
+            if (_globalCts == null)
+            {
+                _running = false;
+                return;
+            }
+            _globalCts.Cancel();
             _playbackThread?.Join(2000);
             _playbackThread = null;
+            try { _globalCts.Dispose(); } catch { }
+            _globalCts = null;
+            _running = false;
         }
 
         private void PlaybackLoop(CancellationToken ct)
@@ -806,6 +832,7 @@ namespace DragAndDropTexturing.VideoPlayback
         public bool[] FrameReady { get; set; }
         public int ProducerIndex { get; set; }
         public CancellationTokenSource ProducerCts { get; set; }
+        public Task ProducerTask { get; set; }
         public string FramesDir { get; set; }
         public int FileCounter;
     }

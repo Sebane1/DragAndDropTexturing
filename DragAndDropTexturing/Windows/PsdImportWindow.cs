@@ -882,6 +882,9 @@ namespace DragAndDropTexturing.Windows
         public void Dispose()
         {
             Layers.Clear();
+            _renderer?.Dispose();
+            _renderer = null;
+            _rendererInitialized = false;
         }
     }
 }

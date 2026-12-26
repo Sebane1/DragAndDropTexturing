@@ -33,7 +33,40 @@ namespace DragAndDropTexturing.Windows
         private bool _rendererInitialized = false;
         private System.Collections.Concurrent.ConcurrentQueue<Action> _mainThreadActions = new System.Collections.Concurrent.ConcurrentQueue<Action>();
         private const string MeshCacheVersion = "|skin8";
-        private static System.Collections.Concurrent.ConcurrentDictionary<string, System.Collections.Generic.List<ExtractedMesh>> _meshCache = new System.Collections.Concurrent.ConcurrentDictionary<string, System.Collections.Generic.List<ExtractedMesh>>();
+        // Bounded LRU: the previous unbounded static dictionary kept every parsed model
+        // (multi-MB vertex/bone arrays each) alive for the life of the process.
+        private const int MeshCacheMaxEntries = 16;
+        private static readonly object _meshCacheLock = new object();
+        private static readonly System.Collections.Generic.Dictionary<string, (System.Collections.Generic.List<ExtractedMesh> Meshes, long LastAccessTicks)> _meshCache = new System.Collections.Generic.Dictionary<string, (System.Collections.Generic.List<ExtractedMesh>, long)>();
+
+        private static bool TryGetCachedMeshes(string cacheKey, out System.Collections.Generic.List<ExtractedMesh> meshes)
+        {
+            lock (_meshCacheLock)
+            {
+                if (_meshCache.TryGetValue(cacheKey, out var entry))
+                {
+                    meshes = entry.Meshes;
+                    _meshCache[cacheKey] = (entry.Meshes, DateTime.UtcNow.Ticks);
+                    return true;
+                }
+            }
+            meshes = null;
+            return false;
+        }
+
+        private static void SetCachedMeshes(string cacheKey, System.Collections.Generic.List<ExtractedMesh> meshes)
+        {
+            lock (_meshCacheLock)
+            {
+                _meshCache[cacheKey] = (meshes, DateTime.UtcNow.Ticks);
+                if (_meshCache.Count <= MeshCacheMaxEntries) return;
+                var oldest = _meshCache.OrderBy(kvp => kvp.Value.LastAccessTicks)
+                                       .Take(_meshCache.Count - MeshCacheMaxEntries)
+                                       .Select(kvp => kvp.Key)
+                                       .ToList();
+                foreach (var key in oldest) _meshCache.Remove(key);
+            }
+        }
         private Vector2 _lastMousePos = Vector2.Zero;
         private bool _isDragging = false;
         private bool _isPanning = false;
@@ -4109,7 +4142,7 @@ namespace DragAndDropTexturing.Windows
                 if (System.IO.File.Exists(diskPath))
                 {
                     string cacheKey = diskPath + MeshCacheVersion;
-                    if (_meshCache.TryGetValue(cacheKey, out var cachedMeshes))
+                    if (TryGetCachedMeshes(cacheKey, out var cachedMeshes))
                     {
                         int cachedSkin = cachedMeshes.Sum(m => m.BoneWeights.Count(w => w.X + w.Y + w.Z + w.W > 0.001f));
                         _plugin.PluginLog.Warning($"[OverlaySkin] Cache hit: {diskPath}, {cachedSkin}/{cachedMeshes.Sum(m => m.Positions.Count)} weighted verts, hasSkinning={cachedMeshes.Any(m => m.HasSkinning)}");
@@ -4123,7 +4156,7 @@ namespace DragAndDropTexturing.Windows
                         
                         if (meshes != null)
                         {
-                            _meshCache[cacheKey] = meshes;
+                            SetCachedMeshes(cacheKey, meshes);
                         }
                     }
                 }

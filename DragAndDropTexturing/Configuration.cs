@@ -63,6 +63,10 @@ public class Configuration : IPluginConfiguration
     /// <summary>User-edited Proteus color table rows per overlay (collection → overlay path key → rows 1–16).</summary>
     public Dictionary<string, Dictionary<string, List<Overlays.AdvancedColorTableRow>>> CollectionSortedPenumbraOverlayColorRows { get; set; } = new();
 
+    /// <summary>Enables the localhost-only HTTP test API that the automated harness drives.</summary>
+    public bool TestApiEnabled { get; set; } = false;
+    /// <summary>Port for the localhost test API listener.</summary>
+    public int TestApiPort { get; set; } = 38571;
     /// <summary>0 = match texture UV, 1 = match worn body, 2 = pick body mod manually.</summary>
     public int PainterPreviewMeshMode { get; set; } = 0;
     /// <summary>1 = Bibo+, 2 = Gen3, 3 = TBSE, 0 = Vanilla when PainterPreviewMeshMode is manual.</summary>

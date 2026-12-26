@@ -3325,6 +3325,8 @@ void CSStamp(uint3 id : SV_DispatchThreadID)
             _depthStencilView?.Dispose();
             _depthStencilTexture?.Dispose();
             _depthStencilState?.Dispose();
+            _reverseZDepthStencilState?.Dispose();
+            _reverseZDepthStencilState = null;
             _alphaBlendState?.Dispose();
             _rasterizerState?.Dispose();
 

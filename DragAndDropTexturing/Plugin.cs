@@ -47,6 +47,7 @@ public sealed class Plugin : IDalamudPlugin
     private ContextualLayerManager _contextualLayerManager;
     private OnionLayerModManager _onionLayerModManager;
     private AnimatedLayerManager _animatedLayerManager;
+    private TestApi _testApi;
 
     public Configuration Configuration { get; init; }
 
@@ -188,6 +189,27 @@ public sealed class Plugin : IDalamudPlugin
         {
             pluginLog.Error(ex, "Failed to load VFS.");
         }
+
+        if (Configuration.TestApiEnabled)
+        {
+            _testApi = new TestApi(this);
+            _testApi.Start();
+        }
+    }
+
+    /// <summary>Starts or stops the localhost test API without a plugin reload.</summary>
+    public void ToggleTestApi(bool enabled)
+    {
+        if (enabled && _testApi == null)
+        {
+            _testApi = new TestApi(this);
+            _testApi.Start();
+        }
+        else if (!enabled && _testApi != null)
+        {
+            _testApi.Dispose();
+            _testApi = null;
+        }
     }
 
     private void RunMigrations()
@@ -320,17 +342,28 @@ public sealed class Plugin : IDalamudPlugin
 
         _animatedLayerManager?.Shutdown();
         _contextualLayerManager?.Dispose();
+        _onionLayerModManager?.Dispose();
         _emoteReaderHooks?.Dispose();
         _actionReaderHooks?.Dispose();
         _audioReaderHooks?.Dispose();
+        // Unhook from Framework.Update/ClientState and drop the shared static object dictionaries;
+        // without this the manager stays subscribed after unload and keeps re-copying the object table.
+        _safeGameObjectManager?.Dispose();
         DragAndDropTextures?.Dispose();
         MainWindow?.Dispose();
         PsdImportWindow?.Dispose();
+        MdlPreviewWindow?.Dispose();
         foreach (var window in TexturePaintingWindows)
         {
             window.Dispose();
         }
         TexturePaintingWindows.Clear();
+        _testApi?.Dispose();
+        _testApi = null;
+        // Release the Penumbra/Glamourer IPC subscriptions so their hubs do not keep this
+        // plugin rooted after unload. Runs after DragAndDropTextures.Dispose(), which
+        // unsubscribes the main window's handlers from the wrapper's events.
+        _penumbraAndGlamourerIpcWrapper?.Dispose();
         CommandManager.RemoveHandler(CommandName);
         Framework.Update -= OnFrameworkUpdate;
         PluginInterface.UiBuilder.Draw -= DrawUI;
@@ -351,6 +384,10 @@ public sealed class Plugin : IDalamudPlugin
             FFXIVLooseTextureCompiler.ImageProcessing.ComputeSharpLayering.ClearCache();
             FFXIVLooseTextureCompiler.ImageProcessing.ComputeSharpUVTransfer.ClearCache();
             FFXIVLooseTextureCompiler.ImageProcessing.TexIO.VirtualFileSystem.Clear();
+            FFXIVLooseTextureCompiler.ImageProcessing.UnderlayCache.Clear();
+            FFXIVLooseTextureCompiler.ImageProcessing.D3D11Backend.Shutdown();
+            // The BC7 compression helper holds a raw D3D11 device/context that nothing else releases.
+            Penumbra.LTCImport.Dds.Direct3D11Helper.Release();
         }
         catch (Exception ex)
         {
@@ -448,6 +485,7 @@ public sealed class Plugin : IDalamudPlugin
                 FFXIVLooseTextureCompiler.ImageProcessing.TexIO.VirtualFileSystem.Clear();
                 FFXIVLooseTextureCompiler.ImageProcessing.ComputeSharpLayering.ClearCache();
                 FFXIVLooseTextureCompiler.ImageProcessing.ComputeSharpUVTransfer.ClearCache();
+                FFXIVLooseTextureCompiler.ImageProcessing.UnderlayCache.Clear();
 
                 DragAndDropTextures?.RefreshActiveOverrides();
 

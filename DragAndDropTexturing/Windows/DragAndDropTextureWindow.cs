@@ -77,7 +77,6 @@ namespace RoleplayingVoice
         private DateTime _lastIpcCheckTime = DateTime.MinValue;
         private BodyDragPart bodyDragPart;
         private bool _alreadyLoadingFrame;
-        private byte[] _nextFrameToLoad;
         private IDalamudTextureWrap _frameToLoad;
         private byte[] _lastLoadedFrame;
         private Bone _closestBone;
@@ -85,6 +84,7 @@ namespace RoleplayingVoice
         private Vector2 _smoothedBarPos = Vector2.Zero;
         private bool _isDownloadingDLC = false;
         private bool _isWaitingForPenumbra = false;
+        private volatile bool _windowDisposed = false;
         private float _dlcDownloadProgress = 0f;
         public bool IsDownloadingDLC { get => _isDownloadingDLC || _isWaitingForPenumbra; }
         public float DLCDownloadProgress { get => _dlcDownloadProgress; }
@@ -518,16 +518,25 @@ namespace RoleplayingVoice
                     Task.Run(async () =>
                     {
                         await CheckAndDownloadDLC();
+                        if (_windowDisposed) return;
 
                         // Hook Glamourer state changes for auto-regeneration
                         PenumbraAndGlamourerIpcWrapper.Instance.OnGlamourerStateChanged += OnGlamourerStateChanged;
                         PenumbraAndGlamourerIpcWrapper.Instance.OnModSettingChanged += OnModSettingChanged;
+                        if (_windowDisposed)
+                        {
+                            // Dispose ran between the check above and the subscribe; back out.
+                            PenumbraAndGlamourerIpcWrapper.Instance.OnGlamourerStateChanged -= OnGlamourerStateChanged;
+                            PenumbraAndGlamourerIpcWrapper.Instance.OnModSettingChanged -= OnModSettingChanged;
+                            return;
+                        }
 
                         // Trigger initial rebuild if player is already logged in with existing texture history
                         TryInitialRebuild();
 
                         while (Plugin.SafeGameObjectManager.LocalPlayer == null)
                         {
+                            if (_windowDisposed) return;
                             Thread.Sleep(100);
                         }
                         var collection = PenumbraAndGlamourerIpcWrapper.Instance.GetCollectionForObject.Invoke(plugin.SafeGameObjectManager.LocalPlayer.ObjectIndex);
@@ -595,14 +604,21 @@ namespace RoleplayingVoice
                 _isWaitingForPenumbra = true;
                 while (string.IsNullOrEmpty(modPath))
                 {
+                    if (_windowDisposed)
+                    {
+                        _isWaitingForPenumbra = false;
+                        return;
+                    }
                     try
                     {
                         modPath = PenumbraAndGlamourerIpcWrapper.Instance.GetModDirectory.Invoke();
                     }
                     catch
                     {
-                        await Task.Delay(1000);
                     }
+                    // Yield on both the failure and the "IPC up but directory still empty"
+                    // path; previously the success-but-empty case hot-spun the CPU.
+                    if (string.IsNullOrEmpty(modPath)) await Task.Delay(1000);
                 }
                 _isWaitingForPenumbra = false;
 
@@ -725,10 +741,12 @@ namespace RoleplayingVoice
             AllowClickthrough = true;
             _dragDropManager = dragDropManager;
             _blank = new MemoryStream();
-            Bitmap none = new Bitmap(1, 1);
-            Graphics graphics = Graphics.FromImage(none);
-            graphics.Clear(Color.Transparent);
-            none.Save(_blank, ImageFormat.Png);
+            using (Bitmap none = new Bitmap(1, 1))
+            using (Graphics graphics = Graphics.FromImage(none))
+            {
+                graphics.Clear(Color.Transparent);
+                none.Save(_blank, ImageFormat.Png);
+            }
             _blank.Position = 0;
             // This will be used for underlay textures.
             // The user will need to download a mod pack with the following path until there is a better way to acquire underlay assets.
@@ -1170,13 +1188,26 @@ namespace RoleplayingVoice
                             Task.Run(async () =>
                             {
                                 _alreadyLoadingFrame = true;
-                                _nextFrameToLoad = _blank.ToArray();
-                                if (_lastLoadedFrame != _nextFrameToLoad)
+                                try
                                 {
-                                    _frameToLoad = await _textureProvider.CreateFromImageAsync(_nextFrameToLoad);
-                                    _lastLoadedFrame = _nextFrameToLoad;
+                                    // The preview frame is the constant blank texture, so load it once.
+                                    // Previously this allocated a fresh array every draw frame and the
+                                    // reference compare against _lastLoadedFrame was therefore always
+                                    // true, re-uploading the texture and stranding the old wrap each frame.
+                                    if (_lastLoadedFrame == null)
+                                    {
+                                        byte[] blankFrame = _blank.ToArray();
+                                        var newFrame = await _textureProvider.CreateFromImageAsync(blankFrame);
+                                        var oldFrame = _frameToLoad;
+                                        _frameToLoad = newFrame;
+                                        _lastLoadedFrame = blankFrame;
+                                        try { oldFrame?.Dispose(); } catch { }
+                                    }
                                 }
-                                _alreadyLoadingFrame = false;
+                                finally
+                                {
+                                    _alreadyLoadingFrame = false;
+                                }
                             });
                         }
                         try
@@ -2287,10 +2318,20 @@ namespace RoleplayingVoice
 
         public void Dispose()
         {
+            _windowDisposed = true;
             if (plugin != null)
             {
                 PenumbraAndGlamourerIpcWrapper.Instance.OnGlamourerStateChanged -= OnGlamourerStateChanged;
                 PenumbraAndGlamourerIpcWrapper.Instance.OnModSettingChanged -= OnModSettingChanged;
+            }
+            lock (_watcherLock)
+            {
+                foreach (var watcher in _fileWatchers.Values)
+                {
+                    watcher.EnableRaisingEvents = false;
+                    try { watcher.Dispose(); } catch { }
+                }
+                _fileWatchers.Clear();
             }
             _regenerationDebounce?.Dispose();
         }
@@ -2303,6 +2344,7 @@ namespace RoleplayingVoice
                 bool penumbraReady = false;
                 for (int attempt = 0; attempt < 5; attempt++)
                 {
+                    if (_windowDisposed) return;
                     Thread.Sleep(3000);
                     try
                     {
@@ -2408,6 +2450,13 @@ namespace RoleplayingVoice
         {
             try
             {
+                if (_windowDisposed)
+                {
+                    // Late subscription that raced Dispose's unsubscribe; self-remove and exit.
+                    PenumbraAndGlamourerIpcWrapper.Instance.OnGlamourerStateChanged -= OnGlamourerStateChanged;
+                    PenumbraAndGlamourerIpcWrapper.Instance.OnModSettingChanged -= OnModSettingChanged;
+                    return;
+                }
                 if (_bulkRebuildInProgress || _lockDuplicateGeneration) return;
                 // Cooldown: ignore Glamourer state changes for 3s after an export finishes,
                 // because the SetItem redraw calls at the end of Export fire asynchronously
@@ -2490,6 +2539,13 @@ namespace RoleplayingVoice
         {
             try
             {
+                if (_windowDisposed)
+                {
+                    // Late subscription that raced Dispose's unsubscribe; self-remove and exit.
+                    PenumbraAndGlamourerIpcWrapper.Instance.OnGlamourerStateChanged -= OnGlamourerStateChanged;
+                    PenumbraAndGlamourerIpcWrapper.Instance.OnModSettingChanged -= OnModSettingChanged;
+                    return;
+                }
                 if (_bulkRebuildInProgress || _lockDuplicateGeneration) return;
                 if ((DateTime.UtcNow - _lastExportEndTime).TotalMilliseconds < 3000) return;
                 if (plugin?.SafeGameObjectManager?.LocalPlayer == null) return;
@@ -2856,6 +2912,13 @@ namespace RoleplayingVoice
           ".clmp",
           ".omp"
         };
+        /// <summary>Export progress snapshot for the localhost test API.</summary>
+        public (int Completion, int Max, bool BulkRebuild) GetExportStatusSnapshot()
+        {
+            var processor = _textureProcessor;
+            return (processor?.ExportCompletion ?? 0, processor?.ExportMax ?? 0, _bulkRebuildInProgress);
+        }
+
         public void RebuildAllCategories()
         {
             if (plugin?.SafeGameObjectManager?.LocalPlayer == null) return;

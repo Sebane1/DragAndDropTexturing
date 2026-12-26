@@ -13,6 +13,7 @@ public sealed class OnionLayerModManager : IDisposable
 {
     private readonly Plugin _plugin;
     private readonly object _debounceLock = new();
+    private volatile bool _disposed = false;
     private CancellationTokenSource _rebuildDebounce;
 
     public List<OnionModData> OnionLayerMods { get; private set; } = new();
@@ -191,8 +192,10 @@ public sealed class OnionLayerModManager : IDisposable
 
     public void TriggerHotswapRebuild()
     {
+        if (_disposed) return;
         lock (_debounceLock)
         {
+            if (_disposed) return;
             _rebuildDebounce?.Cancel();
             _rebuildDebounce = new CancellationTokenSource();
             var token = _rebuildDebounce.Token;
@@ -218,5 +221,14 @@ public sealed class OnionLayerModManager : IDisposable
         _plugin.DragAndDropTextures.ScheduleRegeneration(charName, new[] { "_body" }, skipDelays: true, hideProgressUI: false);
     }
 
-    public void Dispose() { }
+    public void Dispose()
+    {
+        lock (_debounceLock)
+        {
+            _disposed = true;
+            try { _rebuildDebounce?.Cancel(); } catch { }
+            try { _rebuildDebounce?.Dispose(); } catch { }
+            _rebuildDebounce = null;
+        }
+    }
 }
