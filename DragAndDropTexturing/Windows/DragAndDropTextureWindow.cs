@@ -1937,159 +1937,164 @@ namespace RoleplayingVoice
                 Guid collection = PenumbraAndGlamourerIpcWrapper.Instance.GetCollectionForObject.Invoke(character.Value.ObjectIndex).Item3.Id;
                 bool requiresFullRedraw = false;
 
+                // Proteus composites overlays at runtime so the baked tex pipeline is replaced when it is installed.
+                bool proteusNative = AdvancedOverlayParser.IsProteusPluginInstalled();
+
                 // Extract currently equipped textures from Penumbra to use as underlay
-                try
-                {
-                    // Use overridden customization if provided (from RebuildCategory), otherwise read live
-                    int useRace, useClan, useGender, useFace;
-                    if (overrideRace != -1)
+                // Proteus has no underlay so the whole extraction is skipped when it is active
+                if (!proteusNative)
+                    try
                     {
-                        useRace = overrideRace;
-                        useClan = overrideClan;
-                        useGender = overrideGender;
-                        useFace = overrideFace;
-                    }
-                    else
-                    {
-                        var customization = PenumbraAndGlamourerHelperFunctions.GetCustomization(character.Value);
-                        useRace = customization.Customize.Race.Value - 1;
-                        useClan = customization.Customize.Clan.Value - 1;
-                        useGender = customization.Customize.Gender.Value;
-                        useFace = customization.Customize.Face.Value - 1;
-                    }
-                    string raceCode = PenumbraAndGlamourerHelperFunctions.ModelRaceToRaceCode(useRace, useClan, useGender);
-                    string subRaceName = PenumbraAndGlamourerHelperFunctions.SubRaceToSubRaceName(useRace, useClan);
-                    plugin.PluginLog.Information($"[Drag And Drop Debug] Export customization: Race={useRace}, Clan={useClan}, Face={useFace}, RaceCode={raceCode}");
+                        // Use overridden customization if provided (from RebuildCategory), otherwise read live
+                        int useRace, useClan, useGender, useFace;
+                        if (overrideRace != -1)
+                        {
+                            useRace = overrideRace;
+                            useClan = overrideClan;
+                            useGender = overrideGender;
+                            useFace = overrideFace;
+                        }
+                        else
+                        {
+                            var customization = PenumbraAndGlamourerHelperFunctions.GetCustomization(character.Value);
+                            useRace = customization.Customize.Race.Value - 1;
+                            useClan = customization.Customize.Clan.Value - 1;
+                            useGender = customization.Customize.Gender.Value;
+                            useFace = customization.Customize.Face.Value - 1;
+                        }
+                        string raceCode = PenumbraAndGlamourerHelperFunctions.ModelRaceToRaceCode(useRace, useClan, useGender);
+                        string subRaceName = PenumbraAndGlamourerHelperFunctions.SubRaceToSubRaceName(useRace, useClan);
+                        plugin.PluginLog.Information($"[Drag And Drop Debug] Export customization: Race={useRace}, Clan={useClan}, Face={useFace}, RaceCode={raceCode}");
 
-                    PenumbraAndGlamourerHelperFunctions.PopulateOmniOverrides(collection, useGender, useClan, plugin);
-                    foreach (var i in exportTextureSets)
-                    {
-                        string category = "";
-                        string tName = i.TextureSetName.ToLower();
-                        string tPath = i.InternalBasePath.ToLower();
-                        plugin.PluginLog.Information($"[Drag And Drop Debug] TextureSet '{i.TextureSetName}' InternalBase: {i.InternalBasePath}");
+                        PenumbraAndGlamourerHelperFunctions.PopulateOmniOverrides(collection, useGender, useClan, plugin);
+                        foreach (var i in exportTextureSets)
+                        {
+                            string category = "";
+                            string tName = i.TextureSetName.ToLower();
+                            string tPath = i.InternalBasePath.ToLower();
+                            plugin.PluginLog.Information($"[Drag And Drop Debug] TextureSet '{i.TextureSetName}' InternalBase: {i.InternalBasePath}");
 
-                        if (tPath.Contains("chara/monster/") || tPath.Contains("chara/demihuman/"))
-                            category = "_minion";
-                        else if (tName.Contains("body") || tName.Contains("bibo") || tName.Contains("gen3") || tName.Contains("tbse") || tPath.Contains("obj/body") || tPath.Contains("bibo") || tPath.Contains("otopop") || tPath.Contains("asym lala") || tPath.Contains("relala"))
-                            category = "_body";
-                        else if (tName.Contains("eyebrows"))
-                        {
-                            category = "_eyebrows";
-                            requiresFullRedraw = true;
-                        }
-                        else if (tName.Contains("eyes") || tPath.Contains("eye"))
-                        {
-                            category = "_eyes";
-                            requiresFullRedraw = true;
-                        }
-                        else if (tName.Contains("face") || tPath.Contains("obj/face"))
-                        {
-                            category = "_face";
-                            requiresFullRedraw = true;
-                        }
-                        else if (tName.Contains("tail", StringComparison.OrdinalIgnoreCase) || tPath.Contains("obj/tail", StringComparison.OrdinalIgnoreCase))
-                        {
-                            category = "_tail";
-                        }
-                        else if (tPath.Contains("obj/equipment") || tPath.Contains("chara/equipment") || tName.Contains("gear"))
-                        {
-                            category = "_gear";
-                            requiresFullRedraw = true;
-                        }
-
-                        if (!string.IsNullOrEmpty(category))
-                        {
-                            // Dynamically update the face paths based on current face geometry to fix Au Ra UV mismatch
-                            if (category == "_face")
+                            if (tPath.Contains("chara/monster/") || tPath.Contains("chara/demihuman/"))
+                                category = "_minion";
+                            else if (tName.Contains("body") || tName.Contains("bibo") || tName.Contains("gen3") || tName.Contains("tbse") || tPath.Contains("obj/body") || tPath.Contains("bibo") || tPath.Contains("otopop") || tPath.Contains("asym lala") || tPath.Contains("relala"))
+                                category = "_body";
+                            else if (tName.Contains("eyebrows"))
                             {
-                                BackupTexturePaths.AddFaceBackupPaths(useGender, useClan, useFace, i);
+                                category = "_eyebrows";
+                                requiresFullRedraw = true;
+                            }
+                            else if (tName.Contains("eyes") || tPath.Contains("eye"))
+                            {
+                                category = "_eyes";
+                                requiresFullRedraw = true;
+                            }
+                            else if (tName.Contains("face") || tPath.Contains("obj/face"))
+                            {
+                                category = "_face";
+                                requiresFullRedraw = true;
+                            }
+                            else if (tName.Contains("tail", StringComparison.OrdinalIgnoreCase) || tPath.Contains("obj/tail", StringComparison.OrdinalIgnoreCase))
+                            {
+                                category = "_tail";
+                            }
+                            else if (tPath.Contains("obj/equipment") || tPath.Contains("chara/equipment") || tName.Contains("gear"))
+                            {
+                                category = "_gear";
+                                requiresFullRedraw = true;
                             }
 
-                            string baseTex = "", normTex = "", maskTex = "";
-
-                            if (category == "_minion")
+                            if (!string.IsNullOrEmpty(category))
                             {
-                                // Minions: extract directly from Lumina using the minion's own game paths
-                                // Do NOT use ExtractActiveTextureFromPenumbra, it would pull human body textures
-                                plugin.PluginLog.Information($"[Drag And Drop Debug] Minion category, extracting underlay from Lumina directly.");
-                                baseTex = ExtractVanillaTexViaLumina(i.InternalBasePath, i);
-                                normTex = !string.IsNullOrEmpty(i.InternalNormalPath) ? ExtractVanillaTexViaLumina(i.InternalNormalPath, i) : "";
-                                maskTex = !string.IsNullOrEmpty(i.InternalMaskPath) ? ExtractVanillaTexViaLumina(i.InternalMaskPath, i) : "";
-                                plugin.PluginLog.Information($"[Drag And Drop Debug] Minion Lumina extraction: base={!string.IsNullOrEmpty(baseTex)}, norm={!string.IsNullOrEmpty(normTex)}, mask={!string.IsNullOrEmpty(maskTex)}");
-                            }
-                            else
-                            {
-                                plugin.PluginLog.Information($"[Drag And Drop Debug] Extracting underlay for {category}...");
-                                PenumbraAndGlamourerHelperFunctions.ExtractActiveTextureFromPenumbra(collection, category, raceCode, subRaceName, out _, out baseTex, out normTex, out maskTex, plugin, i);
-
-                                // Refresh OmniOverrides now that they've been loaded
-                                if (category == "_body")
+                                // Dynamically update the face paths based on current face geometry to fix Au Ra UV mismatch
+                                if (category == "_face")
                                 {
-                                    int mainRace = RaceInfo.SubRaceToMainRace(useClan);
-                                    BackupTexturePaths.AddBodyBackupPaths(useGender, mainRace, i);
+                                    BackupTexturePaths.AddFaceBackupPaths(useGender, useClan, useFace, i);
                                 }
-                            }
 
-                            // Non-playable items (minions): base is already set directly in item.Base
-                            // Do NOT set BackupTexturePaths, it would interfere with the compiler
-                            if (category == "_minion")
-                            {
-                                i.BackupTexturePaths = null;
-                                plugin.PluginLog.Information($"[Drag And Drop Debug] Minion, skipping BackupTexturePaths.");
-                            }
-                            else
-                            {
-                                bool usedLuminaBase = false;
-                                bool usedLuminaNorm = false;
+                                string baseTex = "", normTex = "", maskTex = "";
 
-                                // Lumina fallback: if no modded textures found AND OmniOverrides didn't provide one
-                                if (string.IsNullOrEmpty(baseTex) && !string.IsNullOrEmpty(i.InternalBasePath) && (i.BackupTexturePaths == null || string.IsNullOrEmpty(i.BackupTexturePaths.Base)))
+                                if (category == "_minion")
                                 {
+                                    // Minions: extract directly from Lumina using the minion's own game paths
+                                    // Do NOT use ExtractActiveTextureFromPenumbra, it would pull human body textures
+                                    plugin.PluginLog.Information($"[Drag And Drop Debug] Minion category, extracting underlay from Lumina directly.");
                                     baseTex = ExtractVanillaTexViaLumina(i.InternalBasePath, i);
-                                    usedLuminaBase = true;
-                                    if (!string.IsNullOrEmpty(baseTex))
-                                        plugin.PluginLog.Information($"[Drag And Drop Debug] Vanilla fallback base: {i.InternalBasePath}");
+                                    normTex = !string.IsNullOrEmpty(i.InternalNormalPath) ? ExtractVanillaTexViaLumina(i.InternalNormalPath, i) : "";
+                                    maskTex = !string.IsNullOrEmpty(i.InternalMaskPath) ? ExtractVanillaTexViaLumina(i.InternalMaskPath, i) : "";
+                                    plugin.PluginLog.Information($"[Drag And Drop Debug] Minion Lumina extraction: base={!string.IsNullOrEmpty(baseTex)}, norm={!string.IsNullOrEmpty(normTex)}, mask={!string.IsNullOrEmpty(maskTex)}");
                                 }
-                                if (string.IsNullOrEmpty(normTex) && !string.IsNullOrEmpty(i.InternalNormalPath) && (i.BackupTexturePaths == null || string.IsNullOrEmpty(i.BackupTexturePaths.Normal)))
+                                else
                                 {
-                                    normTex = ExtractVanillaTexViaLumina(i.InternalNormalPath, i);
-                                    usedLuminaNorm = true;
-                                    if (!string.IsNullOrEmpty(normTex))
-                                        plugin.PluginLog.Information($"[Drag And Drop Debug] Vanilla fallback normal: {i.InternalNormalPath}");
+                                    plugin.PluginLog.Information($"[Drag And Drop Debug] Extracting underlay for {category}...");
+                                    PenumbraAndGlamourerHelperFunctions.ExtractActiveTextureFromPenumbra(collection, category, raceCode, subRaceName, out _, out baseTex, out normTex, out maskTex, plugin, i);
+
+                                    // Refresh OmniOverrides now that they've been loaded
+                                    if (category == "_body")
+                                    {
+                                        int mainRace = RaceInfo.SubRaceToMainRace(useClan);
+                                        BackupTexturePaths.AddBodyBackupPaths(useGender, mainRace, i);
+                                    }
                                 }
-                                if (string.IsNullOrEmpty(maskTex) && !string.IsNullOrEmpty(i.InternalMaskPath))
+
+                                // Non-playable items (minions): base is already set directly in item.Base
+                                // Do NOT set BackupTexturePaths, it would interfere with the compiler
+                                if (category == "_minion")
                                 {
-                                    maskTex = ExtractVanillaTexViaLumina(i.InternalMaskPath, i);
-                                    if (!string.IsNullOrEmpty(maskTex))
-                                        plugin.PluginLog.Information($"[Drag And Drop Debug] Vanilla fallback mask: {i.InternalMaskPath}");
+                                    i.BackupTexturePaths = null;
+                                    plugin.PluginLog.Information($"[Drag And Drop Debug] Minion, skipping BackupTexturePaths.");
                                 }
+                                else
+                                {
+                                    bool usedLuminaBase = false;
+                                    bool usedLuminaNorm = false;
 
-                                // Update BackupTexturePaths so the assembly pipeline
-                                // uses the freshly-extracted textures (not stale static presets)
-                                bool hasValidBase = !string.IsNullOrEmpty(baseTex);
-                                bool hasValidNorm = !string.IsNullOrEmpty(normTex);
+                                    // Lumina fallback: if no modded textures found AND OmniOverrides didn't provide one
+                                    if (string.IsNullOrEmpty(baseTex) && !string.IsNullOrEmpty(i.InternalBasePath) && (i.BackupTexturePaths == null || string.IsNullOrEmpty(i.BackupTexturePaths.Base)))
+                                    {
+                                        baseTex = ExtractVanillaTexViaLumina(i.InternalBasePath, i);
+                                        usedLuminaBase = true;
+                                        if (!string.IsNullOrEmpty(baseTex))
+                                            plugin.PluginLog.Information($"[Drag And Drop Debug] Vanilla fallback base: {i.InternalBasePath}");
+                                    }
+                                    if (string.IsNullOrEmpty(normTex) && !string.IsNullOrEmpty(i.InternalNormalPath) && (i.BackupTexturePaths == null || string.IsNullOrEmpty(i.BackupTexturePaths.Normal)))
+                                    {
+                                        normTex = ExtractVanillaTexViaLumina(i.InternalNormalPath, i);
+                                        usedLuminaNorm = true;
+                                        if (!string.IsNullOrEmpty(normTex))
+                                            plugin.PluginLog.Information($"[Drag And Drop Debug] Vanilla fallback normal: {i.InternalNormalPath}");
+                                    }
+                                    if (string.IsNullOrEmpty(maskTex) && !string.IsNullOrEmpty(i.InternalMaskPath))
+                                    {
+                                        maskTex = ExtractVanillaTexViaLumina(i.InternalMaskPath, i);
+                                        if (!string.IsNullOrEmpty(maskTex))
+                                            plugin.PluginLog.Information($"[Drag And Drop Debug] Vanilla fallback mask: {i.InternalMaskPath}");
+                                    }
 
-                                string finalBase = i.BackupTexturePaths != null ? i.BackupTexturePaths.Base : "";
-                                string finalNorm = i.BackupTexturePaths != null ? i.BackupTexturePaths.Normal : "";
+                                    // Update BackupTexturePaths so the assembly pipeline
+                                    // uses the freshly-extracted textures (not stale static presets)
+                                    bool hasValidBase = !string.IsNullOrEmpty(baseTex);
+                                    bool hasValidNorm = !string.IsNullOrEmpty(normTex);
 
-                                if (hasValidBase)
-                                    finalBase = baseTex;
-                                if (hasValidNorm)
-                                    finalNorm = normTex;
+                                    string finalBase = i.BackupTexturePaths != null ? i.BackupTexturePaths.Base : "";
+                                    string finalNorm = i.BackupTexturePaths != null ? i.BackupTexturePaths.Normal : "";
 
-                                if (!string.IsNullOrEmpty(finalBase) && !string.IsNullOrEmpty(finalNorm))
-                                    i.BackupTexturePaths = new BackupTexturePaths(finalBase, finalNorm);
-                                else if (!string.IsNullOrEmpty(finalBase))
-                                    i.BackupTexturePaths = new BackupTexturePaths(finalBase);
+                                    if (hasValidBase)
+                                        finalBase = baseTex;
+                                    if (hasValidNorm)
+                                        finalNorm = normTex;
+
+                                    if (!string.IsNullOrEmpty(finalBase) && !string.IsNullOrEmpty(finalNorm))
+                                        i.BackupTexturePaths = new BackupTexturePaths(finalBase, finalNorm);
+                                    else if (!string.IsNullOrEmpty(finalBase))
+                                        i.BackupTexturePaths = new BackupTexturePaths(finalBase);
+                                }
                             }
                         }
                     }
-                }
-                catch (Exception ex)
-                {
-                    plugin.PluginLog.Error("[Drag And Drop Texturing] Error during underlay extraction: " + ex.Message);
-                }
+                    catch (Exception ex)
+                    {
+                        plugin.PluginLog.Error("[Drag And Drop Texturing] Error during underlay extraction: " + ex.Message);
+                    }
 
                 float exportScale = Plugin.Configuration.ExportScale;
                 if (character.Value != null)
@@ -2125,7 +2130,22 @@ namespace RoleplayingVoice
                     }
                 }
                 _textureProcessor.ExportScale = exportScale;
-                ProjectHelper.ExportProject(path, name, exportTextureSets, _textureProcessor, _xNormalPath, 3, Plugin.Configuration.GenerateNormals, false, true, Plugin.Configuration.ExportCompression == 1);
+                if (proteusNative)
+                {
+                    _textureProcessor.CleanGeneratedAssets(path);
+                    _textureProcessor.SweepOrphanedGeneratedAssets(path, new List<string>(), TimeSpan.Zero);
+                    bool wroteProteusMod = ProteusNativeExporter.WriteMod(exportTextureSets, path, name, exportScale, message => plugin.PluginLog.Information(message));
+                    if (!wroteProteusMod)
+                    {
+                        plugin.PluginLog.Warning("[Drag And Drop Texturing] Proteus export found no overlay layers, the Penumbra mod was left untouched.");
+
+
+                    }
+                }
+                else
+                {
+                    ProjectHelper.ExportProject(path, name, exportTextureSets, _textureProcessor, _xNormalPath, 3, Plugin.Configuration.GenerateNormals, false, true, Plugin.Configuration.ExportCompression == 1);
+                }
 
                 long compilationTime = sw.ElapsedMilliseconds;
                 plugin.PluginLog.Information($"[Drag And Drop Texturing] Texture generation complete in {compilationTime}ms, beginning Penumbra update...");
@@ -2148,19 +2168,24 @@ namespace RoleplayingVoice
 
                 // Skip AddMod on re-exports to avoid Penumbra's async Xpress8K compaction race.
                 var existingMods = PenumbraAndGlamourerIpcWrapper.Instance.GetModList.Invoke();
-                bool modAlreadyExists = existingMods != null && existingMods.ContainsKey(path);
+                // GetModList is keyed by directory name so the full path never matched.
+                bool modAlreadyExists = existingMods != null && existingMods.ContainsKey(System.IO.Path.GetFileName(path));
                 if (!modAlreadyExists)
                 {
-                    try { PenumbraAndGlamourerIpcWrapper.Instance.AddMod.Invoke(name); } catch { }
-                    plugin.PluginLog.Information("[Drag And Drop Texturing] Mod registered with Penumbra (first time).");
+                    try { var addEc = PenumbraAndGlamourerIpcWrapper.Instance.AddMod.Invoke(name); plugin.PluginLog.Information($"[Drag And Drop Texturing] Mod registered with Penumbra (first time), AddMod returned {addEc}."); } catch { }
                 }
-                try { PenumbraAndGlamourerIpcWrapper.Instance.ReloadMod.Invoke(path, name); } catch { }
+                try { var reloadEc = PenumbraAndGlamourerIpcWrapper.Instance.ReloadMod.Invoke(path, name); plugin.PluginLog.Information($"[Drag And Drop Texturing] Penumbra ReloadMod returned {reloadEc}."); } catch { }
                 collection = PenumbraAndGlamourerIpcWrapper.Instance.GetCollectionForObject.Invoke(character.Value.ObjectIndex).Item3.Id;
+                // A disable/enable pair in Proteus mode fires the Penumbra events Proteus needs to re-read freshly written sidecar art.
+                if (proteusNative)
+                    try { PenumbraAndGlamourerIpcWrapper.Instance.TrySetMod.Invoke(collection, path, false, name); } catch { }
                 try { PenumbraAndGlamourerIpcWrapper.Instance.TrySetMod.Invoke(collection, path, true, name); } catch { }
-                try { PenumbraAndGlamourerIpcWrapper.Instance.TrySetModPriority.Invoke(collection, path, 100, name); } catch { }
+                // Proteus mode sits at priority 0 while the baked tex path keeps the historical 100.
+                try { PenumbraAndGlamourerIpcWrapper.Instance.TrySetModPriority.Invoke(collection, path, proteusNative ? 0 : 100, name); } catch { }
                 try
                 {
                     var settings = PenumbraAndGlamourerIpcWrapper.Instance.GetCurrentModSettings.Invoke(collection, path, name, true);
+                    plugin.PluginLog.Information($"[Drag And Drop Texturing] Penumbra settings probe: ec={settings.Item1}, enabled={settings.Item2?.Item1}, priority={settings.Item2?.Item2}.");
                     foreach (var group in settings.Item2.Value.Item3)
                     {
                         try { PenumbraAndGlamourerIpcWrapper.Instance.TrySetModSetting.Invoke(collection, path, group.Key, "Enable", name); } catch { }
@@ -2182,6 +2207,8 @@ namespace RoleplayingVoice
                 {
                     Plugin.Framework.RunOnFrameworkThread(() =>
                     {
+                        // Proteus pulls fresh sidecar art on its own setting events so the re-equip dance only runs on the baked path.
+                        if (proteusNative && !name.Contains("Minion", StringComparison.OrdinalIgnoreCase)) return;
                         var customization = PenumbraAndGlamourerHelperFunctions.GetCustomization(character.Value);
                         if (customization != null && customization.Equipment != null)
                         {

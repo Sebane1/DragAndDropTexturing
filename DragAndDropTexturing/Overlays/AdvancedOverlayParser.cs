@@ -51,6 +51,17 @@ namespace DragAndDropTexturing.Overlays
         /// <summary>Color-table region map (Proteus Index field).</summary>
         public string Index { get; set; }
 
+        /// <summary>Scrolling emissive map for a gear characterscroll shell (Proteus Scroll field).</summary>
+        public string Scroll { get; set; }
+
+        public float? ScrollSpeedX { get; set; }
+
+        public float? ScrollSpeedY { get; set; }
+
+        public float? ScrollTilingX { get; set; }
+
+        public float? ScrollTilingY { get; set; }
+
         public bool GenerateDiffuse { get; set; } = true;
 
         /// <summary>Explicit UV body type authored in the sidecar (bibo, gen3, gen2, tbse).</summary>
@@ -76,6 +87,9 @@ namespace DragAndDropTexturing.Overlays
     {
         public string Diffuse { get; set; }
         public float Emissive { get; set; }
+
+        /// <summary>Hex color scaling the row emissive like "#FFFFFF".</summary>
+        public string EmissiveColor { get; set; }
 
         /// <summary>Opacity adjustment −100…100. Zero = no change.</summary>
         public int Opacity { get; set; }
