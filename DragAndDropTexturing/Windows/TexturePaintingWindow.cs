@@ -3113,7 +3113,7 @@ namespace DragAndDropTexturing.Windows
                 {
                     bool prevOverrideMode = FFXIVLooseTextureCompiler.Export.BackupTexturePaths.OverrideMode;
                     FFXIVLooseTextureCompiler.Export.BackupTexturePaths.OverrideMode = true;
-                    PenumbraAndGlamourerHelpers.PenumbraAndGlamourerHelperFunctions.PopulateOmniOverrides(_cachedCollectionId, ffxivGender, ffxivRace, _plugin);
+                    PenumbraAndGlamourerHelpers.PenumbraAndGlamourerHelperFunctions.PopulateOmniOverrides(_cachedCollectionId, ffxivGender, ffxivClan - 1, _plugin);
                     FFXIVLooseTextureCompiler.Export.BackupTexturePaths.OverrideMode = prevOverrideMode;
                 }
                 catch { }
@@ -3868,7 +3868,7 @@ namespace DragAndDropTexturing.Windows
                         if (canvasIsBibo && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.BiboSkinTypes != null && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.BiboSkinTypes.Count > 0)
                             dlcBase = Path.Combine(dlcPath, isEditingNormal ? FFXIVLooseTextureCompiler.Export.BackupTexturePaths.BiboSkinTypes[0].BackupTextures[0].Normal.TrimStart('\\') : (isEditingMask ? FFXIVLooseTextureCompiler.Export.BackupTexturePaths.BiboSkinTypes[0].BackupTextures[0].Mask.TrimStart('\\') : FFXIVLooseTextureCompiler.Export.BackupTexturePaths.BiboSkinTypes[0].BackupTextures[0].Base.TrimStart('\\')));
                         else if (canvasIsGen3 && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes != null && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes.Count > 0)
-                            dlcBase = Path.Combine(dlcPath, isEditingNormal ? FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes[0].BackupTextures[0].Normal.TrimStart('\\') : (isEditingMask ? FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes[0].BackupTextures[0].Mask.TrimStart('\\') : FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes[0].BackupTextures[0].Base.TrimStart('\\')));
+                            dlcBase = Path.Combine(dlcPath, isEditingNormal ? FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes[0].BackupTextures[1].Normal.TrimStart('\\') : (isEditingMask ? FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes[0].BackupTextures[1].Mask.TrimStart('\\') : FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes[0].BackupTextures[1].Base.TrimStart('\\')));
                         else if (canvasIsTbse && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.TbseSkinTypes != null && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.TbseSkinTypes.Count > 0)
                             dlcBase = Path.Combine(dlcPath, isEditingNormal ? FFXIVLooseTextureCompiler.Export.BackupTexturePaths.TbseSkinTypes[0].BackupTextures[0].Normal.TrimStart('\\') : (isEditingMask ? FFXIVLooseTextureCompiler.Export.BackupTexturePaths.TbseSkinTypes[0].BackupTextures[0].Mask.TrimStart('\\') : FFXIVLooseTextureCompiler.Export.BackupTexturePaths.TbseSkinTypes[0].BackupTextures[0].Base.TrimStart('\\')));
 
@@ -3913,7 +3913,8 @@ namespace DragAndDropTexturing.Windows
                             }
                             else
                             {
-                                string vanillaBodyTexPath = FFXIVLooseTextureCompiler.Racial.RacePaths.GetBodyTexturePath(isEditingNormal ? 1 : (isEditingMask ? 2 : 0), ffxivGenderInt, 0, ffxivRace, 0, false);
+                                int mappedRace = FFXIVLooseTextureCompiler.Racial.RaceInfo.SubRaceToMainRace(Math.Max(0, ffxivClan - 1));
+                                string vanillaBodyTexPath = FFXIVLooseTextureCompiler.Racial.RacePaths.GetBodyTexturePath(isEditingNormal ? 1 : (isEditingMask ? 2 : 0), ffxivGenderInt, 0, mappedRace, 0, false);
                                 vanillaBasePng = ExtractVanillaTexViaLumina(vanillaBodyTexPath);
                             }
                             if (!string.IsNullOrEmpty(vanillaBasePng))
@@ -3934,7 +3935,7 @@ namespace DragAndDropTexturing.Windows
                         if (canvasIsBibo && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.BiboSkinTypes != null && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.BiboSkinTypes.Count > 0)
                             dlcNorm = Path.Combine(dlcPath, FFXIVLooseTextureCompiler.Export.BackupTexturePaths.BiboSkinTypes[0].BackupTextures[0].Normal.TrimStart('\\'));
                         else if (canvasIsGen3 && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes != null && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes.Count > 0)
-                            dlcNorm = Path.Combine(dlcPath, FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes[0].BackupTextures[0].Normal.TrimStart('\\'));
+                            dlcNorm = Path.Combine(dlcPath, FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes[0].BackupTextures[1].Normal.TrimStart('\\'));
 
                         _activeNormalTexturePng = TexToTempPng(dlcNorm, out normIsBlack, shouldPadToSquare);
                     }
@@ -3975,7 +3976,8 @@ namespace DragAndDropTexturing.Windows
                             }
                             else
                             {
-                                string vanillaNormTexPath = FFXIVLooseTextureCompiler.Racial.RacePaths.GetBodyTexturePath(1, ffxivGenderInt, 0, ffxivRace, 0, false);
+                                int mappedRace = FFXIVLooseTextureCompiler.Racial.RaceInfo.SubRaceToMainRace(Math.Max(0, ffxivClan - 1));
+                                string vanillaNormTexPath = FFXIVLooseTextureCompiler.Racial.RacePaths.GetBodyTexturePath(1, ffxivGenderInt, 0, mappedRace, 0, false);
                                 vanillaNormPng = ExtractVanillaTexViaLumina(vanillaNormTexPath);
                             }
                             if (!string.IsNullOrEmpty(vanillaNormPng))

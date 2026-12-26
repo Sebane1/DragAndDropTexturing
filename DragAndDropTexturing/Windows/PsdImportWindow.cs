@@ -440,7 +440,7 @@ namespace DragAndDropTexturing.Windows
 
                 bool prevOverrideMode = FFXIVLooseTextureCompiler.Export.BackupTexturePaths.OverrideMode;
                 FFXIVLooseTextureCompiler.Export.BackupTexturePaths.OverrideMode = true;
-                PenumbraAndGlamourerHelpers.PenumbraAndGlamourerHelperFunctions.PopulateOmniOverrides(collectionId, ffxivGender, ffxivRace, _plugin);
+                PenumbraAndGlamourerHelpers.PenumbraAndGlamourerHelperFunctions.PopulateOmniOverrides(collectionId, ffxivGender, ffxivClan - 1, _plugin);
                 FFXIVLooseTextureCompiler.Export.BackupTexturePaths.OverrideMode = prevOverrideMode;
 
                 string lowerPath = _topModelDiskPath.ToLower();
@@ -501,7 +501,7 @@ namespace DragAndDropTexturing.Windows
                     if (isBibo && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.BiboSkinTypes != null && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.BiboSkinTypes.Count > 0)
                         dlcBase = Path.Combine(dlcPath, FFXIVLooseTextureCompiler.Export.BackupTexturePaths.BiboSkinTypes[0].BackupTextures[0].Base.TrimStart('\\'));
                     else if (isGen3 && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes != null && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes.Count > 0)
-                        dlcBase = Path.Combine(dlcPath, FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes[0].BackupTextures[0].Base.TrimStart('\\'));
+                        dlcBase = Path.Combine(dlcPath, FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes[0].BackupTextures[1].Base.TrimStart('\\'));
 
                     _activeBaseTexturePng = TexToTempPng(dlcBase, out baseIsBlack);
 
@@ -509,7 +509,8 @@ namespace DragAndDropTexturing.Windows
                     {
                         _plugin.PluginLog.Info("[PSD Preview] DLC fallback failed. Extracting vanilla texture via Lumina.");
                         int ffxivGenderInt = ffxivGender == 1 ? 1 : 0;
-                        string vanillaBodyTexPath = FFXIVLooseTextureCompiler.Racial.RacePaths.GetBodyTexturePath(0, ffxivGenderInt, 0, ffxivRace, 0, false);
+                        int mappedRace = FFXIVLooseTextureCompiler.Racial.RaceInfo.SubRaceToMainRace(Math.Max(0, ffxivClan - 1));
+                        string vanillaBodyTexPath = FFXIVLooseTextureCompiler.Racial.RacePaths.GetBodyTexturePath(0, ffxivGenderInt, 0, mappedRace, 0, false);
                         string vanillaBasePng = ExtractVanillaTexViaLumina(vanillaBodyTexPath);
                         if (!string.IsNullOrEmpty(vanillaBasePng))
                         {
@@ -526,14 +527,15 @@ namespace DragAndDropTexturing.Windows
                     if (isBibo && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.BiboSkinTypes != null && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.BiboSkinTypes.Count > 0)
                         dlcNorm = Path.Combine(dlcPath, FFXIVLooseTextureCompiler.Export.BackupTexturePaths.BiboSkinTypes[0].BackupTextures[0].Normal.TrimStart('\\'));
                     else if (isGen3 && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes != null && FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes.Count > 0)
-                        dlcNorm = Path.Combine(dlcPath, FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes[0].BackupTextures[0].Normal.TrimStart('\\'));
+                        dlcNorm = Path.Combine(dlcPath, FFXIVLooseTextureCompiler.Export.BackupTexturePaths.Gen3SkinTypes[0].BackupTextures[1].Normal.TrimStart('\\'));
 
                     _activeNormalTexturePng = TexToTempPng(dlcNorm, out normIsBlack);
 
                     if (_activeNormalTexturePng == null || normIsBlack)
                     {
                         int ffxivGenderInt = ffxivGender == 1 ? 1 : 0;
-                        string vanillaNormTexPath = FFXIVLooseTextureCompiler.Racial.RacePaths.GetBodyTexturePath(1, ffxivGenderInt, 0, ffxivRace, 0, false);
+                        int mappedRace = FFXIVLooseTextureCompiler.Racial.RaceInfo.SubRaceToMainRace(Math.Max(0, ffxivClan - 1));
+                        string vanillaNormTexPath = FFXIVLooseTextureCompiler.Racial.RacePaths.GetBodyTexturePath(1, ffxivGenderInt, 0, mappedRace, 0, false);
                         string vanillaNormPng = ExtractVanillaTexViaLumina(vanillaNormTexPath);
                         if (!string.IsNullOrEmpty(vanillaNormPng))
                         {
