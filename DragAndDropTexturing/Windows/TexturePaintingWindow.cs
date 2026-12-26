@@ -2214,29 +2214,6 @@ namespace DragAndDropTexturing.Windows
             return null;
         }
 
-        private static string DetectBodyKeywordFromPath(string lowerPath)
-        {
-            if (string.IsNullOrEmpty(lowerPath))
-                return null;
-            if (lowerPath.Contains("bibo") || lowerPath.Contains("b+") || lowerPath.Contains("turali bod") || lowerPath.Contains("lavabod") || lowerPath.Contains("rue") || lowerPath.Contains("yab") || lowerPath.Contains("yet another body") || lowerPath.Contains("lithe"))
-                return "bibo";
-            if (lowerPath.Contains("gen3") || lowerPath.Contains("tfgen3") || lowerPath.Contains("pythia") || lowerPath.Contains("exqb") || System.Text.RegularExpressions.Regex.IsMatch(lowerPath, @"(^|[^a-z])eve([^a-z]|$)") || lowerPath.Contains("gaia") || lowerPath.Contains("riderthicc"))
-                return "gen3";
-            if (lowerPath.Contains("tbse") || lowerPath.Contains("the body se") || lowerPath.Contains("hrbody") || lowerPath.Contains("swole") || lowerPath.Contains("hunk") || lowerPath.Contains("the body"))
-                return "tbse";
-
-            bool isFacePath = lowerPath.Contains("obj/face") || lowerPath.Contains("fac_") || lowerPath.Contains("/face/") || lowerPath.Contains("_face");
-            if (!isFacePath)
-            {
-                if (lowerPath.Contains("_b_d") || lowerPath.Contains("_b_n") || lowerPath.Contains("_b_s") || lowerPath.Contains("_b_m") ||
-                    lowerPath.Contains("b_d.tex") || lowerPath.Contains("b_n.tex") || lowerPath.Contains("b_s.tex") || lowerPath.Contains("b_m.tex"))
-                {
-                    return "tbse";
-                }
-            }
-            return null;
-        }
-
         private void RefreshUvBridge()
         {
             if (!string.IsNullOrEmpty(_cachedModDirectory))
@@ -3515,7 +3492,7 @@ namespace DragAndDropTexturing.Windows
 
                 if (!string.IsNullOrEmpty(EditSourcePath) && !isGear && !isFaceEditLocal)
                 {
-                    _targetKeyword = DetectBodyKeywordFromPath(EditSourcePath.ToLower());
+                    _targetKeyword = PainterUvBridge.DetectFamilyKeywordFromPath(EditSourcePath.ToLower());
                     _canvasUvKeyword = _targetKeyword;
                 }
 

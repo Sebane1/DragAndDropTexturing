@@ -3306,16 +3306,6 @@ namespace RoleplayingVoice
 
                     plugin.PluginLog.Info($"[MINION REBUILD] Exporting. ModName={localModName}, Path={fullModPath}, Layers={_textureCollectionHistory[collectionId][categoryKey].Count}");
 
-                    // Clean stale tex files from previous exports to avoid dimension mismatches
-                    string texDir = Path.Combine(fullModPath, "do_not_edit", "textures");
-                    if (Directory.Exists(texDir))
-                    {
-                        foreach (var staleFile in Directory.GetFiles(texDir, "*.tex"))
-                        {
-                            try { File.Delete(staleFile); } catch { }
-                        }
-                    }
-
                     // Export, pass character info for collection binding, but the TextureSet uses minion paths
                     var localCustomization = PenumbraAndGlamourerHelperFunctions.GetCustomization(character);
                     await Export(true, textureSets, fullModPath, localModName,
@@ -3607,16 +3597,6 @@ namespace RoleplayingVoice
                     string fullModPath = Path.Combine(PenumbraAndGlamourerIpcWrapper.Instance.GetModDirectory.Invoke(), localModName);
 
                     plugin.PluginLog.Info($"[MOUNT REBUILD] Exporting. ModName={localModName}, Path={fullModPath}, Layers={textureHistory[categoryKey].Count}");
-
-                    // Clean stale tex files from previous exports to avoid dimension mismatches
-                    string texDir = Path.Combine(fullModPath, "do_not_edit", "textures");
-                    if (Directory.Exists(texDir))
-                    {
-                        foreach (var staleFile in Directory.GetFiles(texDir, "*.tex"))
-                        {
-                            try { File.Delete(staleFile); } catch { }
-                        }
-                    }
 
                     // Export, pass character info for collection binding, but the TextureSet uses mount paths
                     var localCustomization = PenumbraAndGlamourerHelperFunctions.GetCustomization(character);
