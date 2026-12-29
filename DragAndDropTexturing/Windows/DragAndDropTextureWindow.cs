@@ -7,6 +7,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using DragAndDropTexturing;
 using DragAndDropTexturing.Equipment;
+using DragAndDropTexturing.IPC.ProteusHelpers;
 using DragAndDropTexturing.LanguageHelpers;
 using DragAndDropTexturing.Overlays;
 using DragAndDropTexturing.Onion;
@@ -2176,12 +2177,35 @@ namespace RoleplayingVoice
                 }
                 try { var reloadEc = PenumbraAndGlamourerIpcWrapper.Instance.ReloadMod.Invoke(path, name); plugin.PluginLog.Information($"[Drag And Drop Texturing] Penumbra ReloadMod returned {reloadEc}."); } catch { }
                 collection = PenumbraAndGlamourerIpcWrapper.Instance.GetCollectionForObject.Invoke(character.Value.ObjectIndex).Item3.Id;
-                // A disable/enable pair in Proteus mode fires the Penumbra events Proteus needs to re-read freshly written sidecar art.
+                // Proteus mode triggers its own recomposite through the public Recomposite IPC in place of the old enable dance.
+                bool proteusRecompositeSent = false;
                 if (proteusNative)
-                    try { PenumbraAndGlamourerIpcWrapper.Instance.TrySetMod.Invoke(collection, path, false, name); } catch { }
-                try { PenumbraAndGlamourerIpcWrapper.Instance.TrySetMod.Invoke(collection, path, true, name); } catch { }
+                {
+                    proteusRecompositeSent = ProteusIpcWrapper.Instance?.Recomposite() ?? false;
+                    if (!proteusRecompositeSent)
+                        plugin.PluginLog.Warning("[Drag And Drop Texturing] Proteus Recomposite IPC gate unavailable; Proteus will only pick the mod up on its next discovery pass.");
+                }
+                else
+                    try { PenumbraAndGlamourerIpcWrapper.Instance.TrySetMod.Invoke(collection, path, true, name); } catch { }
                 // Proteus mode sits at priority 0 while the baked tex path keeps the historical 100.
                 try { PenumbraAndGlamourerIpcWrapper.Instance.TrySetModPriority.Invoke(collection, path, proteusNative ? 0 : 100, name); } catch { }
+                if (proteusNative && proteusRecompositeSent)
+                {
+                    // Proteus discovery has a built-in delay and the overlay list is empty until the first pass,
+                    // so poll for a few seconds to confirm the mod dir we just wrote actually shows up.
+                    string modDirName = System.IO.Path.GetFileName(path);
+                    var (seen, entryName) = await ProteusIpcWrapper.WaitForOverlayAsync(modDirName);
+                    if (seen)
+                    {
+                        plugin.PluginLog.Information($"[Drag And Drop Texturing] Proteus confirmed the exported mod via GetOverlays (entry '{entryName}').");
+                        plugin.Chat.Print($"[Drag And Drop Texturing] Proteus picked up {modDirName}.");
+                    }
+                    else
+                    {
+                        plugin.PluginLog.Warning($"[Drag And Drop Texturing] Proteus did not list '{modDirName}' after Recomposite; it should appear on the next discovery pass.");
+                        plugin.Chat.Print($"[Drag And Drop Texturing] Export finished, but Proteus has not picked up {modDirName} yet. It should appear after its next discovery pass.");
+                    }
+                }
                 try
                 {
                     var settings = PenumbraAndGlamourerIpcWrapper.Instance.GetCurrentModSettings.Invoke(collection, path, name, true);
