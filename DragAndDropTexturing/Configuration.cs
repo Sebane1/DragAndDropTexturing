@@ -1,5 +1,6 @@
 using Dalamud.Configuration;
 using Dalamud.Plugin;
+using FFXIVLooseTextureCompiler.Proteus;
 using System;
 
 using System.Collections.Generic;
@@ -61,7 +62,7 @@ public class Configuration : IPluginConfiguration
     public Dictionary<string, Dictionary<string, Vector4>> CollectionSortedPenumbraOverlayTints { get; set; } = new Dictionary<string, Dictionary<string, Vector4>>();
     public Dictionary<string, Dictionary<string, Vector4>> CollectionSortedPenumbraOverlayGlowTints { get; set; } = new Dictionary<string, Dictionary<string, Vector4>>();
     /// <summary>User-edited Proteus color table rows per overlay (collection → overlay path key → rows 1–16).</summary>
-    public Dictionary<string, Dictionary<string, List<Overlays.AdvancedColorTableRow>>> CollectionSortedPenumbraOverlayColorRows { get; set; } = new();
+    public Dictionary<string, Dictionary<string, List<AdvancedColorTableRow>>> CollectionSortedPenumbraOverlayColorRows { get; set; } = new();
 
     /// <summary>Enables the localhost-only HTTP test API that the automated harness drives.</summary>
     public bool TestApiEnabled { get; set; } = false;

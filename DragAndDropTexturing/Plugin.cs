@@ -100,7 +100,14 @@ public sealed class Plugin : IDalamudPlugin
     {
         _pluginLog = pluginLog;
         LooseTextureCompilerCore.GlobalPathStorage.OriginalBaseDirectory = PluginInterface.AssemblyLocation.DirectoryName;
+        // The sidecar parser and native exporter live in the Dalamud-free core library, so the host feeds them
+        // the two things only the host can reach: the installed-plugin probe and its config directory.
+        FFXIVLooseTextureCompiler.Proteus.AdvancedOverlayParser.IsProteusPluginInstalledProbe = Overlays.ProteusPluginPresence.IsInstalled;
+        FFXIVLooseTextureCompiler.Proteus.ProteusNativeExporter.HostConfigDirectory = PluginInterface.GetPluginConfigDirectory();
         _penumbraAndGlamourerIpcWrapper = new PenumbraAndGlamourerIpcWrapper(PluginInterface);
+        // Sets its own static Instance; the gates it subscribes to unregister when Proteus unloads, so there is
+        // nothing extra to dispose here.
+        new DragAndDropTexturing.IPC.ProteusHelpers.ProteusIpcWrapper(PluginInterface);
         _chat = chatGui;
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         // RunMigrations();

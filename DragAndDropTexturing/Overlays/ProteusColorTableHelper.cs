@@ -1,4 +1,5 @@
 using FFXIVLooseTextureCompiler.ImageProcessing;
+using FFXIVLooseTextureCompiler.Proteus;
 using System;
 using System.Collections.Generic;
 using System.Linq;

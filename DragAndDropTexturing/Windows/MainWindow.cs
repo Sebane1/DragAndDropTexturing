@@ -7,6 +7,7 @@ using DragAndDropTexturing.Equipment;
 using DragAndDropTexturing.LanguageHelpers;
 using DragAndDropTexturing.Overlays;
 using DragAndDropTexturing.VideoPlayback;
+using FFXIVLooseTextureCompiler.Proteus;
 using FFXIVLooseTextureCompiler.Racial;
 using LooseTextureCompilerCore.ProjectCreation;
 using Newtonsoft.Json;
@@ -769,7 +770,7 @@ public class MainWindow : Window, IDisposable
 
     private void DrawProteusFoundMods()
     {
-        if (DragAndDropTexturing.Overlays.AdvancedOverlayParser.IsProteusPluginInstalled())
+        if (AdvancedOverlayParser.IsProteusPluginInstalled())
         {
             ImGui.Spacing();
             ImGui.TextColored(new Vector4(1.0f, 0.8f, 0.2f, 1.0f), Translator.LocalizeUI("Proteus plugin is currently installed and active in Dalamud. Proteus mod processing in Drag and Drop Texturing is bypassed."));
@@ -786,11 +787,11 @@ public class MainWindow : Window, IDisposable
 
         var ddt = Plugin.DragAndDropTextures;
         if (ddt == null) return;
-        if (!DragAndDropTexturing.Overlays.AdvancedOverlayParser.ActiveOverlays.ContainsKey(_collectionId))
+        if (!AdvancedOverlayParser.ActiveOverlays.ContainsKey(_collectionId))
         {
-            DragAndDropTexturing.Overlays.AdvancedOverlayParser.ActiveOverlays[_collectionId] = new List<Overlays.ResolvedAdvancedOverlay>();
+            AdvancedOverlayParser.ActiveOverlays[_collectionId] = new List<ResolvedAdvancedOverlay>();
         }
-        var overlays = DragAndDropTexturing.Overlays.AdvancedOverlayParser.ActiveOverlays[_collectionId];
+        var overlays = AdvancedOverlayParser.ActiveOverlays[_collectionId];
         if (overlays == null || overlays.Count == 0)
         {
             ImGui.TextColored(new Vector4(0.5f, 0.5f, 0.5f, 1f), Translator.LocalizeUI("No Penumbra mod overlays currently active/detected."));
@@ -957,7 +958,7 @@ public class MainWindow : Window, IDisposable
 
     private void DrawProteusPresetSection()
     {
-        var presets = DragAndDropTexturing.Overlays.AdvancedOverlayParser.ModPresets;
+        var presets = AdvancedOverlayParser.ModPresets;
         if (presets == null || presets.Count == 0)
             return;
 

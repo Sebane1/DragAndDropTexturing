@@ -15,6 +15,7 @@ using FFXIVLooseTextureCompiler;
 using FFXIVLooseTextureCompiler.Export;
 using FFXIVLooseTextureCompiler.ImageProcessing;
 using FFXIVLooseTextureCompiler.PathOrganization;
+using FFXIVLooseTextureCompiler.Proteus;
 using FFXIVLooseTextureCompiler.Racial;
 using Ktisis.Structs;
 using Ktisis.Structs.Actor;

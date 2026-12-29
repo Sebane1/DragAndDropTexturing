@@ -1,6 +1,7 @@
 using DragAndDropTexturing.Overlays;
 using FFXIVLooseTextureCompiler.ImageProcessing;
 using FFXIVLooseTextureCompiler.PathOrganization;
+using FFXIVLooseTextureCompiler.Proteus;
 using System;
 using System.Collections.Generic;
 using System.Linq;

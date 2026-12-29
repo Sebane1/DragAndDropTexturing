@@ -1,3 +1,4 @@
+using FFXIVLooseTextureCompiler.Proteus;
 using Penumbra.Api.Enums;
 using System;
 using System.Collections.Generic;
